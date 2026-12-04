@@ -9,4 +9,6 @@ data class StoredSession(
     val attendantId: String,
     val attendantName: String,
     val attendantEmail: String,
+    /** Defaulted so a session stored by an earlier build still decodes. */
+    val permissions: Set<String> = emptySet(),
 )

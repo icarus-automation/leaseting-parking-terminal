@@ -15,6 +15,7 @@ data class ParkingShift(
     val openedAt: Instant,
     val terminalId: String,
     val terminalName: String,
+    val propertyId: String,
     val propertyName: String,
     val expectedCash: BigDecimal?,
     val declaredCash: BigDecimal?,
@@ -22,8 +23,8 @@ data class ParkingShift(
 
 /**
  * How far along the hand-over a shift is. The terminal only ever moves a shift
- * from [OPEN] to [DECLARED]; [CONFIRMED] is an admin reconciling the cash in
- * the web client, which the handheld shows but never causes.
+ * from [OPEN] to [DECLARED]; [CONFIRMED] is a supervisor counting the cash and
+ * verifying it in the web client, which the handheld shows but never causes.
  */
 enum class ParkingShiftStatus {
     OPEN,
@@ -34,12 +35,25 @@ enum class ParkingShiftStatus {
     UNKNOWN,
 }
 
-/** What the guard is shown before counting the drawer. */
+/**
+ * What the guard is shown before counting the drawer. [expectedCash] is the drawer
+ * alone; exits paid to a payment destination are in [nonCash] and are not counted.
+ */
 data class ShiftSummary(
     val shiftId: String,
     val entryCount: Int,
     val paidExitCount: Int,
     val expectedCash: BigDecimal,
+    val nonCashTotal: BigDecimal = BigDecimal.ZERO,
+    /** Highest amount first. */
+    val nonCash: List<NonCashLine> = emptyList(),
+)
+
+/** The exits one payment destination took this shift. */
+data class NonCashLine(
+    val destinationName: String,
+    val exits: Int,
+    val amount: BigDecimal,
 )
 
 /** Whether this handheld currently has somewhere to record transactions. */

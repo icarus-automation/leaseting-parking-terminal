@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Leaseting Parking Terminal</string>
+    <string name="app_name">Leaseting Parking</string>
     <string name="app_brand">Leaseting</string>
     <string name="app_product">Parking Terminal</string>
 
@@ -33,6 +33,13 @@
     <string name="parking_error_rejected">That was turned down. Check the details and try again.</string>
     <string name="parking_error_server">Something went wrong. Please try again.</string>
 
+    <!-- Monthly passes -->
+    <string name="pass_monthly">Monthly pass</string>
+    <string name="pass_lapsed">Pass lapsed</string>
+    <string name="pass_plate">Plate</string>
+    <string name="pass_holder">Holder</string>
+    <string name="pass_paid_until">Paid until</string>
+
     <!-- Terminal picker -->
     <string name="terminal_picker_title">Choose your gate</string>
     <string name="terminal_picker_subtitle">Opening a shift here is what lets you record entries and take payments.</string>
@@ -63,6 +70,16 @@
     <string name="entry_next_vehicle">Next vehicle</string>
     <string name="entry_reprint">Print stub again</string>
     <string name="entry_stub_code">Stub code</string>
+    <string name="entry_card_hint">Tap a pass card, or type the plate.</string>
+    <string name="entry_card_reader_off">The card reader is off. Type the plate.</string>
+    <string name="entry_card_checking">Checking the card…</string>
+    <string name="entry_card_not_linked">Card not linked to a pass. Type the plate.</string>
+    <string name="entry_confirm">Confirm entry</string>
+    <string name="entry_record_as_paid">Record as paid entry</string>
+    <string name="entry_link_card">Link card</string>
+    <string name="entry_link_card_tap">Tap the card to link it to this pass.</string>
+    <string name="entry_link_card_linking">Linking the card…</string>
+    <string name="entry_link_card_done">Card linked.</string>
 
     <!-- Finding a vehicle on the way out -->
     <string name="find_title">Vehicle out</string>
@@ -96,23 +113,44 @@
     <string name="exit_collect">Collect and release</string>
     <string name="exit_collected">Payment collected</string>
     <string name="exit_next_vehicle">Next vehicle</string>
+    <string name="exit_close_pass">Close with no cash</string>
+    <string name="exit_pass_closed">Stay closed</string>
     <string name="exit_reprint">Print receipt again</string>
+    <string name="exit_section_rate">Rate</string>
+    <string name="exit_best_rate">Best rate: %1$s %2$s</string>
+    <string name="exit_rate_switched">Above the best rate. The switch is recorded under your name.</string>
+    <string name="exit_pay_cash">Cash</string>
+    <string name="exit_destinations_failed">Couldn\'t load non-cash options. Tap to try again.</string>
+    <string name="exit_amount_sent">Amount sent</string>
+    <string name="exit_reference_last4_label">Last 4 of reference no.</string>
+    <string name="exit_reference_last4_help">Exactly 4 letters or digits, from the end of the payer\'s reference.</string>
+    <string name="exit_reference_label">Full reference no. (optional)</string>
+    <string name="exit_reference_mismatch">Doesn\'t end in the last 4 above.</string>
+    <string name="exit_confirm_non_cash">Confirm payment and release</string>
+    <string name="exit_paid_via">Paid via</string>
+    <string name="exit_reference_last4_short">Ref (last 4)</string>
 
     <!-- End of shift -->
     <string name="end_shift_title">End shift</string>
     <string name="end_shift_no_summary">Couldn\'t load this shift\'s totals</string>
     <string name="end_shift_no_summary_body">The count is checked against the server\'s figure, so it needs that figure first.</string>
     <string name="end_shift_loading">Adding up this shift…</string>
-    <string name="end_shift_expected_label">Expected</string>
+    <string name="end_shift_expected_label">Cash expected in drawer</string>
     <string name="end_shift_counted_label">Cash counted</string>
     <string name="end_shift_note_label">Note (optional)</string>
     <string name="end_shift_variance_exact">Balanced</string>
     <string name="end_shift_variance_over">Over by</string>
     <string name="end_shift_variance_short">Short by</string>
-    <string name="end_shift_submit">Submit for confirmation</string>
-    <string name="end_shift_footnote">Your count goes to an administrator to confirm. A shift cannot be reopened once submitted.</string>
+    <string name="end_shift_submit">Submit for verification</string>
+    <string name="end_shift_footnote">A supervisor counts the cash again and verifies your count. Non-cash payments are not part of it. A shift cannot be reopened once submitted.</string>
     <string name="end_shift_declared_title">Shift submitted</string>
-    <string name="end_shift_declared_body">An administrator will confirm this in the Leaseting web app. Hand the cash over as usual.</string>
+    <string name="end_shift_declared_body">A supervisor will count the cash and verify it in the Leaseting web app. Hand the cash over as usual.</string>
+    <string name="end_shift_non_cash_title">Non-cash, not in the drawer</string>
+    <string name="end_shift_non_cash_total">Non-cash total</string>
+    <plurals name="end_shift_non_cash_line">
+        <item quantity="one">%1$s · %2$d exit</item>
+        <item quantity="other">%1$s · %2$d exits</item>
+    </plurals>
 
     <!-- Printing -->
     <string name="print_printing">Printing…</string>

@@ -36,4 +36,5 @@ data class CurrentUserResponse(
     val email: String,
     val organizationRole: String? = null,
     val audience: String? = null,
+    val permissions: Set<String> = emptySet(),
 )

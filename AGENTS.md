@@ -54,9 +54,16 @@ One rule from that document governs anything touching money:
 
 **The terminal never computes a fee.** Rate plans, tiers, overnight windows,
 grace and rounding are staff settings that change in the web client at any
-time, so the API prices every stay at the moment of the exit. Do not add a fee,
-waive, discount or override field to a request the terminal sends, and do not
-reimplement the rate board on the device.
+time, so the API prices every stay at the moment of the exit: under every live
+plan, with the cheapest as the best rate. The guard may charge another plan the
+API quoted, and the terminal then sends that plan's `ratePlanId` — a choice
+among the API's own prices, never an amount. Do not add a fee, waive or
+discount field to a request the terminal sends, and do not reimplement the rate
+board on the device.
+
+A non-cash exit sends the payment destination and the last 4 of the payer's
+reference. Its `amountTendered` is the quoted fee, which the API checks against
+its own price at that moment; the terminal never decides it.
 
 ## H10S Hardware Integration
 

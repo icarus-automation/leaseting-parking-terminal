@@ -38,13 +38,15 @@ class TerminalPickerViewModel(private val parkingRepository: ParkingRepository) 
     val uiState: StateFlow<TerminalPickerUiState> = _uiState.asStateFlow()
 
     init {
-        load()
+        // Usually read moments ago, alongside the check for a shift.
+        load(refresh = false)
     }
 
-    fun load() {
+    /** A retry always asks the API: the guard is waiting on a change an admin just made. */
+    fun load(refresh: Boolean = true) {
         _uiState.update { it.copy(isLoading = true, failure = null) }
         viewModelScope.launch {
-            when (val result = parkingRepository.loadCatalog()) {
+            when (val result = parkingRepository.loadCatalog(refresh)) {
                 is ParkingResult.Success ->
                     _uiState.update {
                         it.copy(isLoading = false, terminals = result.value.selectableTerminals)

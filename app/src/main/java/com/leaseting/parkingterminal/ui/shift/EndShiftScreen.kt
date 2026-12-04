@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -26,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.leaseting.parkingterminal.R
+import com.leaseting.parkingterminal.domain.parking.NonCashLine
 import com.leaseting.parkingterminal.domain.parking.ShiftSummary
 import com.leaseting.parkingterminal.ui.components.CardDivider
 import com.leaseting.parkingterminal.ui.components.CardTone
@@ -49,8 +51,10 @@ import com.leaseting.parkingterminal.ui.theme.swap
 import java.math.BigDecimal
 
 /**
- * Ending the shift: what the API expected, what the guard counted, and the
- * difference between them going to an admin as it stands.
+ * Ending the shift: the cash the API expects in the drawer, what the guard
+ * counted, and the difference between them going to a supervisor as it stands.
+ * Non-cash exits are listed apart: they never reached the drawer, so they are
+ * not part of the count.
  */
 @Composable
 fun EndShiftScreen(
@@ -175,6 +179,10 @@ private fun DeclareForm(
             )
         }
 
+        if (summary.nonCash.isNotEmpty()) {
+            NonCashCard(summary)
+        }
+
         SectionCard {
             OutlinedTextField(
                 value = uiState.declaredInput,
@@ -261,6 +269,34 @@ private fun VarianceRow(variance: BigDecimal, modifier: Modifier = Modifier) {
     }
 }
 
+/** Paid to payment destinations this shift, by destination. Never counted. */
+@Composable
+private fun NonCashCard(summary: ShiftSummary, modifier: Modifier = Modifier) {
+    SectionCard(modifier = modifier, verticalSpacing = Spacing.Small) {
+        EyebrowLabel(stringResource(R.string.end_shift_non_cash_title))
+        summary.nonCash.forEach { line -> NonCashRow(line) }
+        CardDivider()
+        DetailRow(
+            label = stringResource(R.string.end_shift_non_cash_total),
+            value = formatAmount(summary.nonCashTotal),
+        )
+    }
+}
+
+@Composable
+private fun NonCashRow(line: NonCashLine, modifier: Modifier = Modifier) {
+    DetailRow(
+        label = pluralStringResource(
+            R.plurals.end_shift_non_cash_line,
+            line.exits,
+            line.destinationName,
+            line.exits,
+        ),
+        value = formatAmount(line.amount),
+        modifier = modifier,
+    )
+}
+
 @Composable
 private fun DeclaredCard(uiState: EndShiftUiState, modifier: Modifier = Modifier) {
     SectionCard(modifier = modifier, tone = CardTone.Confirmed) {
@@ -274,6 +310,12 @@ private fun DeclaredCard(uiState: EndShiftUiState, modifier: Modifier = Modifier
             label = stringResource(R.string.end_shift_counted_label),
             value = formatAmount(uiState.declared?.declaredCash ?: BigDecimal.ZERO),
         )
+        uiState.summary?.takeIf { it.nonCashTotal.signum() > 0 }?.let { summary ->
+            DetailRow(
+                label = stringResource(R.string.end_shift_non_cash_total),
+                value = formatAmount(summary.nonCashTotal),
+            )
+        }
         CardDivider()
         Text(
             text = stringResource(R.string.end_shift_declared_body),
@@ -300,7 +342,17 @@ private fun EndShiftPreview() {
         EndShiftScreen(
             uiState = EndShiftUiState(
                 isLoading = false,
-                summary = ShiftSummary("s1", 24, 19, BigDecimal("1850.00")),
+                summary = ShiftSummary(
+                    shiftId = "s1",
+                    entryCount = 24,
+                    paidExitCount = 19,
+                    expectedCash = BigDecimal("1850.00"),
+                    nonCashTotal = BigDecimal("650.00"),
+                    nonCash = listOf(
+                        NonCashLine("GCash 0917", 3, BigDecimal("450.00")),
+                        NonCashLine("Maya 0918", 1, BigDecimal("200.00")),
+                    ),
+                ),
                 declaredInput = "1830",
             ),
             onDeclaredChange = {},

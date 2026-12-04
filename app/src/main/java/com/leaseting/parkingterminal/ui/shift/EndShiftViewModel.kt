@@ -30,8 +30,9 @@ data class EndShiftUiState(
         get() = declaredInput.trim().takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
 
     /**
-     * Counted minus expected. Shown, never corrected: a short or over drawer is
-     * a real thing that an admin needs to see, and hiding it would only push the
+     * Counted minus the cash expected in the drawer. Non-cash takes no part: it
+     * was never in the drawer. Shown, never corrected: a short or over drawer is
+     * a real thing a supervisor needs to see, and hiding it would only push the
      * discrepancy somewhere it cannot be reconciled.
      */
     val variance: BigDecimal?
@@ -48,8 +49,8 @@ data class EndShiftUiState(
  * Counting the drawer and handing the shift in.
  *
  * The guard types what they counted; the API records it next to what it
- * expected and marks the shift declared. Confirming the difference is an
- * admin's job in the web client (Phase 2B) — nothing here decides whether the
+ * expected and marks the shift declared. A supervisor then counts the cash
+ * again and verifies it in the web client — nothing here decides whether the
  * count is acceptable.
  */
 class EndShiftViewModel(private val parkingRepository: ParkingRepository) : ViewModel() {

@@ -1,6 +1,9 @@
 package com.leaseting.parkingterminal.ui.exit
 
+import com.leaseting.parkingterminal.domain.parking.ExitPayment
 import com.leaseting.parkingterminal.domain.parking.FeeQuote
+import com.leaseting.parkingterminal.domain.parking.PaymentDestination
+import com.leaseting.parkingterminal.domain.parking.RateQuote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,6 +33,28 @@ class ExitUiStateTest {
         graceMinutes = 15,
         ratePlanName = "Hourly",
         feeAmount = BigDecimal("150.00"),
+    )
+
+    /** A 70-hour stay: Daily is the best rate, and two dearer plans are quoted. */
+    private val board = quote.copy(
+        ratePlanName = "Daily",
+        feeAmount = BigDecimal("1200.00"),
+        ratePlanId = "plan-daily",
+        bestRate = RateQuote("plan-daily", "Daily", BigDecimal("1200.00")),
+        quotes = listOf(
+            RateQuote("plan-daily", "Daily", BigDecimal("1200.00")),
+            RateQuote("plan-weekly", "Every 7 days", BigDecimal("2000.00")),
+            RateQuote("plan-hourly", "Hourly", BigDecimal("3500.00")),
+        ),
+    )
+
+    private val gcash = PaymentDestination("dest-1", "GCash 0917", "GCash")
+
+    private val nonCash = ExitUiState(
+        isLoadingQuote = false,
+        quote = board,
+        destinations = listOf(gcash),
+        destinationId = "dest-1",
     )
 
     @Test
@@ -106,5 +131,80 @@ class ExitUiStateTest {
             ),
         )
         assertFalse(collected.canCollect)
+    }
+
+    @Test
+    fun `charges a switched plan at its own quote`() {
+        val state = ExitUiState(isLoadingQuote = false, quote = board, selectedPlanId = "plan-hourly", cashInput = "3500")
+
+        assertEquals("Hourly", state.chargedPlanName)
+        assertEquals(BigDecimal("3500.00"), state.feeDue)
+        assertEquals("plan-hourly", state.switchedPlan?.ratePlanId)
+        assertEquals(listOf("Every 7 days", "Hourly"), state.otherQuotes.map { it.ratePlanName })
+        assertTrue(state.canCollect)
+    }
+
+    @Test
+    fun `holds a cash tender to the switched plan's fee`() {
+        val state = ExitUiState(isLoadingQuote = false, quote = board, selectedPlanId = "plan-hourly", cashInput = "1200")
+
+        assertTrue(state.isShortTender)
+        assertFalse(state.canCollect)
+    }
+
+    @Test
+    fun `reads the best plan picked by hand as no switch`() {
+        val state = ExitUiState(isLoadingQuote = false, quote = board, selectedPlanId = "plan-daily", cashInput = "1200")
+
+        assertNull(state.switchedPlan)
+        assertEquals("Daily", state.chargedPlanName)
+    }
+
+    @Test
+    fun `drops a switch to a plan the quote no longer lists`() {
+        val state = ExitUiState(isLoadingQuote = false, quote = board, selectedPlanId = "plan-archived", cashInput = "1200")
+
+        assertNull(state.switchedPlan)
+        assertEquals(BigDecimal("1200.00"), state.feeDue)
+    }
+
+    @Test
+    fun `takes a non-cash payment at the fee, once the last 4 is whole`() {
+        assertTrue(nonCash.isNonCash)
+        assertFalse(nonCash.copy(referenceLast4Input = "K9X").canCollect)
+
+        val whole = nonCash.copy(referenceLast4Input = "K9X2")
+
+        assertTrue(whole.canCollect)
+        assertNull(whole.change)
+        assertFalse(whole.isShortTender)
+        assertEquals(ExitPayment.NonCash(BigDecimal("1200.00"), "dest-1", "K9X2", null), whole.payment)
+    }
+
+    @Test
+    fun `holds a full reference to the last 4`() {
+        val mismatch = nonCash.copy(referenceLast4Input = "K9X2", referenceInput = "1029-3847-K9X1")
+
+        assertTrue(mismatch.isReferenceMismatch)
+        assertFalse(mismatch.canCollect)
+
+        val matching = mismatch.copy(referenceInput = " 1029 3847 k9x2 ")
+
+        assertFalse(matching.isReferenceMismatch)
+        assertEquals("1029 3847 k9x2", (matching.payment as ExitPayment.NonCash).reference)
+    }
+
+    @Test
+    fun `offers no non-cash payment on a free exit or with nowhere to send it`() {
+        val free = nonCash.copy(quote = quote.copy(feeAmount = BigDecimal.ZERO), cashInput = "0")
+
+        assertFalse(free.canPayNonCash)
+        assertFalse(free.isNonCash)
+        assertEquals(ExitPayment.Cash(BigDecimal("0")), free.payment)
+
+        val nowhere = ExitUiState(isLoadingQuote = false, quote = board, destinations = emptyList(), cashInput = "1200")
+
+        assertFalse(nowhere.canPayNonCash)
+        assertEquals(ExitPayment.Cash(BigDecimal("1200")), nowhere.payment)
     }
 }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -56,12 +57,17 @@ class FindVehicleViewModel(private val parkingRepository: ParkingRepository) : V
     val uiState: StateFlow<FindVehicleUiState> = _uiState.asStateFlow()
 
     init {
-        // The list follows the plate box. Debounced because a guard types a
-        // plate at a barrier, not into a search engine, and every keystroke
-        // would otherwise be a round trip on a gate network.
+        // The whole list is asked for the moment the screen opens: the empty
+        // box has nothing to debounce, and the vehicle is already at the barrier.
+        load("")
+
+        // After that the list follows the plate box. Debounced because a guard
+        // types a plate at a barrier, not into a search engine, and every
+        // keystroke would otherwise be a round trip on a gate network.
         _uiState
             .map { it.plateQuery.trim() }
             .distinctUntilChanged()
+            .drop(1)
             .debounce(SEARCH_DEBOUNCE_MS)
             .onEach { load(it) }
             .launchIn(viewModelScope)

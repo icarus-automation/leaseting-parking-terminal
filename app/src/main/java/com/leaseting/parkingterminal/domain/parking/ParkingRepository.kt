@@ -13,6 +13,9 @@ import java.math.BigDecimal
  * offline queue in the PRD builds on top of this once the online loop is
  * proven, and it will queue entries rather than fees.
  *
+ * The one exception is [loadCatalog], which may answer from a read a few
+ * minutes old. Terminal names and vehicle types decide no money and no access.
+ *
  * [shiftState] is the one piece of state the screens share: it decides whether
  * the terminal shows a picker or a working gate, and it survives the guard
  * moving between screens.
@@ -20,8 +23,12 @@ import java.math.BigDecimal
 interface ParkingRepository {
     val shiftState: StateFlow<ShiftState>
 
-    /** Terminals and vehicle types. Re-read whenever a picker is opened. */
-    suspend fun loadCatalog(): ParkingResult<ParkingCatalog>
+    /**
+     * Terminals and vehicle types. A read under five minutes old is served
+     * from memory, and [refresh] asks the API regardless. Read again whenever a
+     * shift starts, and forgotten when the guard signs out.
+     */
+    suspend fun loadCatalog(refresh: Boolean = false): ParkingResult<ParkingCatalog>
 
     /**
      * Asks the API whether this attendant already holds a shift, and publishes
@@ -32,8 +39,25 @@ interface ParkingRepository {
 
     suspend fun openShift(terminalId: String): ParkingResult<ParkingShift>
 
-    /** Records an arrival and mints the stub code that gets printed. */
-    suspend fun recordEntry(vehicleTypeId: String, plateNumber: String): ParkingResult<ParkingSession>
+    /** The pass on a plate at this shift's property. Null when there is none. */
+    suspend fun checkPlate(plateNumber: String): ParkingResult<ParkingPass?>
+
+    /** The pass a tapped card is linked to. Null when it is not linked to one. */
+    suspend fun checkCard(cardUid: String): ParkingResult<ParkingPass?>
+
+    /** Puts a card on a pass. The API replaces any card the pass already had. */
+    suspend fun linkCard(passId: String, cardUid: String): ParkingResult<Unit>
+
+    /**
+     * Records an arrival and mints the stub code that gets printed. [passId]
+     * links the stay to a pass the API just called valid, and the API checks it
+     * again.
+     */
+    suspend fun recordEntry(
+        vehicleTypeId: String,
+        plateNumber: String,
+        passId: String? = null,
+    ): ParkingResult<ParkingSession>
 
     /** Vehicles still in the park. [plate] narrows it for a lost-stub lookup. */
     suspend fun openSessions(plate: String? = null): ParkingResult<List<ParkingSession>>
@@ -41,15 +65,27 @@ interface ParkingRepository {
     /** The scan path: a code off the QR, or typed off the stub. */
     suspend fun findByTicketCode(code: String): ParkingResult<ParkingSession>
 
-    /** What this stay costs right now. Shown to the guard before the drawer opens. */
+    /**
+     * What this stay costs right now at the best rate, and under every other live
+     * plan. Shown to the guard before the drawer opens.
+     */
     suspend fun previewFee(sessionId: String): ParkingResult<FeeQuote>
 
+    /** Where this shift's property takes non-cash payments. Empty when it takes none. */
+    suspend fun paymentDestinations(): ParkingResult<List<PaymentDestination>>
+
     /**
-     * Takes the cash and closes the stay. The fee is not passed: the API prices
-     * the stay again at the moment of collection and rejects a short tender, so
-     * a stale quote on screen cannot undercharge.
+     * Records the payment and closes the stay. The fee is not passed: the API
+     * prices the stay again at the moment of collection, at the best rate or at
+     * [ratePlanId] when the guard switched to another plan it quoted. It rejects a
+     * short cash tender and a non-cash amount that no longer matches, so a stale
+     * quote on screen cannot undercharge.
      */
-    suspend fun payExit(sessionId: String, amountTendered: BigDecimal): ParkingResult<ParkingSession>
+    suspend fun payExit(
+        sessionId: String,
+        payment: ExitPayment,
+        ratePlanId: String? = null,
+    ): ParkingResult<ParkingSession>
 
     suspend fun shiftSummary(): ParkingResult<ShiftSummary>
 

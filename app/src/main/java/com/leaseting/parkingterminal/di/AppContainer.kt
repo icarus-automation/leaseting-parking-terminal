@@ -1,6 +1,8 @@
 package com.leaseting.parkingterminal.di
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
@@ -11,10 +13,12 @@ import com.leaseting.parkingterminal.data.auth.DefaultAuthRepository
 import com.leaseting.parkingterminal.data.auth.local.EncryptedSessionStore
 import com.leaseting.parkingterminal.data.auth.local.SessionCipher
 import com.leaseting.parkingterminal.data.auth.remote.AuthApi
+import com.leaseting.parkingterminal.data.nfc.H10sCardReader
 import com.leaseting.parkingterminal.data.parking.DefaultParkingRepository
 import com.leaseting.parkingterminal.data.parking.remote.ParkingApi
 import com.leaseting.parkingterminal.data.printing.H10sStubPrinter
 import com.leaseting.parkingterminal.domain.auth.AuthRepository
+import com.leaseting.parkingterminal.domain.card.CardReader
 import com.leaseting.parkingterminal.domain.parking.ParkingRepository
 import com.leaseting.parkingterminal.domain.printing.StubPrinter
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +49,7 @@ interface AppContainer {
     val authRepository: AuthRepository
     val parkingRepository: ParkingRepository
     val stubPrinter: StubPrinter
+    val cardReader: CardReader
 
     /**
      * Binds the vendor print service. Called once from
@@ -52,6 +57,17 @@ interface AppContainer {
      * process-wide and the SDK exposes no way to undo it.
      */
     fun bindPrinter()
+
+    /**
+     * Android delivers NFC tags to a resumed activity and nowhere else, so
+     * [com.leaseting.parkingterminal.MainActivity] drives the reader from its
+     * lifecycle.
+     */
+    fun startCardReader(activity: Activity)
+
+    fun stopCardReader(activity: Activity)
+
+    fun onCardIntent(intent: Intent)
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -76,27 +92,41 @@ class DefaultAppContainer(context: Context) : AppContainer {
         json = json,
     )
 
-    private val okHttpClient = OkHttpClient.Builder()
-        // OkHttp calls interceptors off the main thread, and DataStore serves
-        // the cached value after its first read, so this does not touch disk
-        // per request.
-        .addInterceptor(BearerAuthInterceptor { runBlocking { sessionStore.currentSession()?.token } })
-        .addInterceptor(UnauthorizedInterceptor { applicationScope.launch { sessionStore.clear() } })
-        .apply {
-            if (BuildConfig.DEBUG) {
-                addInterceptor(
-                    HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY },
-                )
+    /**
+     * Built on first use, not with the graph. The graph is built on the main
+     * thread before the first frame, and setting up TLS and the platform trust
+     * store is the most expensive thing in it. Warmed on an IO thread below, so
+     * the first request does not pay for it either.
+     */
+    private val okHttpClient by lazy {
+        OkHttpClient.Builder()
+            // OkHttp calls interceptors off the main thread, DataStore serves the
+            // cached value after its first read, and the store decrypts an entry
+            // once, so this touches neither disk nor the Keystore per request.
+            .addInterceptor(BearerAuthInterceptor { runBlocking { sessionStore.currentSession()?.token } })
+            .addInterceptor(UnauthorizedInterceptor { applicationScope.launch { sessionStore.clear() } })
+            .apply {
+                if (BuildConfig.DEBUG) {
+                    addInterceptor(
+                        HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY },
+                    )
+                }
             }
-        }
-        .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .build()
+            .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
+
+    init {
+        // Ready by the time the stored session is decrypted and the shift check goes out.
+        applicationScope.launch(Dispatchers.IO) { okHttpClient }
+    }
 
     private val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl(BuildConfig.API_BASE_URL)
-        .client(okHttpClient)
+        // A factory rather than the client, so building Retrofit does not build OkHttp.
+        .callFactory { request -> okHttpClient.newCall(request) }
         .addConverterFactory(json.asConverterFactory(JSON_MEDIA_TYPE.toMediaType()))
         .build()
 
@@ -125,6 +155,16 @@ class DefaultAppContainer(context: Context) : AppContainer {
     override val stubPrinter: StubPrinter = h10sPrinter
 
     override fun bindPrinter() = h10sPrinter.bind()
+
+    private val h10sCardReader = H10sCardReader(context.applicationContext)
+
+    override val cardReader: CardReader = h10sCardReader
+
+    override fun startCardReader(activity: Activity) = h10sCardReader.start(activity)
+
+    override fun stopCardReader(activity: Activity) = h10sCardReader.stop(activity)
+
+    override fun onCardIntent(intent: Intent) = h10sCardReader.onIntent(intent)
 
     private companion object {
         const val SESSION_KEY_ALIAS = "leaseting_parking_terminal_session"

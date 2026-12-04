@@ -1,5 +1,6 @@
 package com.leaseting.parkingterminal.ui.shift
 
+import com.leaseting.parkingterminal.domain.parking.NonCashLine
 import com.leaseting.parkingterminal.domain.parking.ShiftSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,6 +77,7 @@ class EndShiftUiStateTest {
                 openedAt = java.time.Instant.parse("2026-09-07T06:00:00Z"),
                 terminalId = "term-1",
                 terminalName = "Basement",
+                propertyId = "prop-1",
                 propertyName = "Brickstone",
                 expectedCash = BigDecimal("1850.00"),
                 declaredCash = BigDecimal("1850.00"),
@@ -83,5 +85,16 @@ class EndShiftUiStateTest {
         )
 
         assertFalse(state.canSubmit)
+    }
+
+    @Test
+    fun `counts the drawer alone, whatever went to payment destinations`() {
+        val withNonCash = summary.copy(
+            nonCashTotal = BigDecimal("650.00"),
+            nonCash = listOf(NonCashLine("GCash 0917", 3, BigDecimal("650.00"))),
+        )
+        val state = EndShiftUiState(isLoading = false, summary = withNonCash, declaredInput = "1850")
+
+        assertEquals(0, state.variance?.signum())
     }
 }

@@ -1,5 +1,6 @@
 package com.leaseting.parkingterminal.ui.entry
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -35,18 +37,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.leaseting.parkingterminal.R
+import com.leaseting.parkingterminal.domain.parking.ParkingPass
 import com.leaseting.parkingterminal.domain.parking.ParkingSession
 import com.leaseting.parkingterminal.domain.parking.ParkingSessionStatus
 import com.leaseting.parkingterminal.domain.parking.VehicleType
 import com.leaseting.parkingterminal.ui.components.CardDivider
 import com.leaseting.parkingterminal.ui.components.CardTone
 import com.leaseting.parkingterminal.ui.components.ConfirmationHeader
+import com.leaseting.parkingterminal.ui.components.DetailRow
 import com.leaseting.parkingterminal.ui.components.EyebrowLabel
 import com.leaseting.parkingterminal.ui.components.PrimaryAction
 import com.leaseting.parkingterminal.ui.components.ScreenColumn
+import com.leaseting.parkingterminal.ui.components.SecondaryAction
 import com.leaseting.parkingterminal.ui.components.SectionCard
 import com.leaseting.parkingterminal.ui.components.TerminalBarAction
 import com.leaseting.parkingterminal.ui.components.TerminalScaffold
+import com.leaseting.parkingterminal.ui.format.formatDate
 import com.leaseting.parkingterminal.ui.format.formatTicketCode
 import com.leaseting.parkingterminal.ui.format.formatTime
 import com.leaseting.parkingterminal.ui.parking.userMessage
@@ -55,13 +61,16 @@ import com.leaseting.parkingterminal.ui.print.PrintStatusRow
 import com.leaseting.parkingterminal.ui.theme.LeasetingParkingTerminalTheme
 import com.leaseting.parkingterminal.ui.theme.Sizes
 import com.leaseting.parkingterminal.ui.theme.Spacing
+import com.leaseting.parkingterminal.ui.theme.extendedColors
 import com.leaseting.parkingterminal.ui.theme.motion
 import com.leaseting.parkingterminal.ui.theme.swap
 import java.time.Instant
+import java.time.LocalDate
 
 /**
  * Recording a vehicle in. Two fields and a button, because there is a queue
- * behind the one at the barrier.
+ * behind the one at the barrier. A pass card fills the plate in when it is
+ * tapped, and the plate can always be typed over it.
  */
 @Composable
 fun EntryScreen(
@@ -76,6 +85,9 @@ fun EntryScreen(
         onVehicleTypeSelected = viewModel::onVehicleTypeSelected,
         onPlateChange = viewModel::onPlateChange,
         onSubmit = viewModel::onSubmit,
+        onRecordAsPaid = viewModel::onRecordAsPaid,
+        onLinkCard = viewModel::onLinkCard,
+        onCancelLinkCard = viewModel::onCancelLinkCard,
         onReprint = viewModel::printStub,
         onNextVehicle = viewModel::onNextVehicle,
         onFailureShown = viewModel::onFailureShown,
@@ -90,6 +102,9 @@ private fun EntryScreen(
     onVehicleTypeSelected: (String) -> Unit,
     onPlateChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onRecordAsPaid: () -> Unit,
+    onLinkCard: () -> Unit,
+    onCancelLinkCard: () -> Unit,
     onReprint: () -> Unit,
     onNextVehicle: () -> Unit,
     onFailureShown: () -> Unit,
@@ -98,6 +113,7 @@ private fun EntryScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val plateFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val failureMessage = uiState.failure?.userMessage()
     val screenSwap = motion.swap()
 
@@ -112,6 +128,11 @@ private fun EntryScreen(
     // there, both on arrival and after the form clears for the next vehicle.
     LaunchedEffect(uiState.recorded) {
         if (uiState.recorded == null) runCatching { plateFocus.requestFocus() }
+    }
+
+    // The pass is what has to be read against the car, and the keyboard is over it.
+    LaunchedEffect(uiState.pass) {
+        if (uiState.pass != null) keyboard?.hide()
     }
 
     TerminalScaffold(
@@ -149,6 +170,9 @@ private fun EntryScreen(
                             onVehicleTypeSelected = onVehicleTypeSelected,
                             onPlateChange = onPlateChange,
                             onSubmit = onSubmit,
+                            onRecordAsPaid = onRecordAsPaid,
+                            onLinkCard = onLinkCard,
+                            onCancelLinkCard = onCancelLinkCard,
                         )
                     }
                 }
@@ -164,6 +188,9 @@ private fun EntryForm(
     onVehicleTypeSelected: (String) -> Unit,
     onPlateChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onRecordAsPaid: () -> Unit,
+    onLinkCard: () -> Unit,
+    onCancelLinkCard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Gutter)) {
@@ -209,6 +236,16 @@ private fun EntryForm(
                 value = uiState.plateNumber,
                 onValueChange = onPlateChange,
                 label = { Text(stringResource(R.string.entry_plate_label)) },
+                supportingText = {
+                    Text(
+                        text = stringResource(uiState.cardHintRes),
+                        color = if (uiState.isCardNotLinked) {
+                            MaterialTheme.extendedColors.warning
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                },
                 singleLine = true,
                 enabled = !uiState.isSubmitting,
                 shape = MaterialTheme.shapes.small,
@@ -224,14 +261,114 @@ private fun EntryForm(
             )
         }
 
+        uiState.pass?.let { pass ->
+            PassCard(
+                pass = pass,
+                canLinkCard = uiState.canLinkCard,
+                cardLink = uiState.cardLink,
+                onLinkCard = onLinkCard,
+                onCancelLinkCard = onCancelLinkCard,
+            )
+        }
+
         PrimaryAction(
-            text = stringResource(R.string.entry_submit),
+            text = stringResource(uiState.submitLabelRes),
             onClick = onSubmit,
             enabled = uiState.canSubmit,
             isBusy = uiState.isSubmitting,
         )
+
+        if (uiState.canRecordAsPaid) {
+            SecondaryAction(
+                text = stringResource(R.string.entry_record_as_paid),
+                onClick = onRecordAsPaid,
+                enabled = uiState.canSubmit,
+            )
+        }
     }
 }
+
+/**
+ * The pass behind the plate, for the guard to check against the car before
+ * confirming. A lapsed one is shown for its date and changes nothing else: the
+ * stay is an ordinary paid one.
+ */
+@Composable
+private fun PassCard(
+    pass: ParkingPass,
+    canLinkCard: Boolean,
+    cardLink: CardLinkState,
+    onLinkCard: () -> Unit,
+    onCancelLinkCard: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SectionCard(
+        modifier = modifier,
+        tone = if (pass.isValid) CardTone.Confirmed else CardTone.Plain,
+    ) {
+        Text(
+            text = stringResource(if (pass.isValid) R.string.pass_monthly else R.string.pass_lapsed),
+            style = MaterialTheme.typography.titleLarge,
+            color = if (pass.isValid) {
+                MaterialTheme.extendedColors.onSuccessContainer
+            } else {
+                MaterialTheme.extendedColors.warning
+            },
+        )
+
+        CardDivider()
+
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.Small)) {
+            DetailRow(stringResource(R.string.pass_plate), pass.plateNumber)
+            DetailRow(stringResource(R.string.pass_holder), pass.holderName)
+            pass.paidUntil?.let { date ->
+                DetailRow(stringResource(R.string.pass_paid_until), formatDate(date))
+            }
+        }
+
+        if (canLinkCard) {
+            CardDivider()
+            when (cardLink) {
+                CardLinkState.Idle -> SecondaryAction(
+                    text = stringResource(R.string.entry_link_card),
+                    onClick = onLinkCard,
+                )
+
+                CardLinkState.AwaitingTap -> {
+                    Text(stringResource(R.string.entry_link_card_tap))
+                    SecondaryAction(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = onCancelLinkCard,
+                    )
+                }
+
+                CardLinkState.Linking -> Text(stringResource(R.string.entry_link_card_linking))
+
+                CardLinkState.Linked -> Text(
+                    text = stringResource(R.string.entry_link_card_done),
+                    color = MaterialTheme.extendedColors.success,
+                )
+            }
+        }
+    }
+}
+
+@get:StringRes
+private val EntryUiState.cardHintRes: Int
+    get() = when {
+        isCheckingCard -> R.string.entry_card_checking
+        isCardNotLinked -> R.string.entry_card_not_linked
+        isCardReaderReady -> R.string.entry_card_hint
+        else -> R.string.entry_card_reader_off
+    }
+
+@get:StringRes
+private val EntryUiState.submitLabelRes: Int
+    get() = when (pass?.isValid) {
+        null -> R.string.entry_submit
+        true -> R.string.entry_confirm
+        false -> R.string.entry_record_as_paid
+    }
 
 /**
  * The stub, on screen. The code is shown large and in the same grouping it is
@@ -271,6 +408,13 @@ private fun StubCard(
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
             )
+            if (session.passId != null) {
+                Text(
+                    text = stringResource(R.string.pass_monthly),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Text(
                 text = "${session.vehicleTypeName} · ${formatTime(session.entryAt)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -306,6 +450,43 @@ private fun EntryFormPreview() {
             onVehicleTypeSelected = {},
             onPlateChange = {},
             onSubmit = {},
+            onRecordAsPaid = {},
+            onLinkCard = {},
+            onCancelLinkCard = {},
+            onReprint = {},
+            onNextVehicle = {},
+            onFailureShown = {},
+            onDone = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun EntryPassPreview() {
+    LeasetingParkingTerminalTheme {
+        EntryScreen(
+            uiState = EntryUiState(
+                isLoadingVehicleTypes = false,
+                vehicleTypes = listOf(VehicleType("1", "Car", false)),
+                selectedVehicleTypeId = "1",
+                plateNumber = "ABC 1234",
+                isCardReaderReady = true,
+                pass = ParkingPass(
+                    id = "p1",
+                    isValid = true,
+                    plateNumber = "ABC 1234",
+                    holderName = "Maria Santos",
+                    paidUntil = LocalDate.parse("2026-12-31"),
+                ),
+                canAdministerPasses = true,
+            ),
+            onVehicleTypeSelected = {},
+            onPlateChange = {},
+            onSubmit = {},
+            onRecordAsPaid = {},
+            onLinkCard = {},
+            onCancelLinkCard = {},
             onReprint = {},
             onNextVehicle = {},
             onFailureShown = {},
@@ -342,6 +523,9 @@ private fun EntryStubPreview() {
             onVehicleTypeSelected = {},
             onPlateChange = {},
             onSubmit = {},
+            onRecordAsPaid = {},
+            onLinkCard = {},
+            onCancelLinkCard = {},
             onReprint = {},
             onNextVehicle = {},
             onFailureShown = {},

@@ -93,11 +93,13 @@ class H10sStubPrinter(
         printer.row("Vehicle", stub.vehicleTypeName)
         printer.row("Time in", stub.entryAt)
         printer.row("Attendant", stub.attendantName)
+        if (stub.isMonthlyPass) printer.row("Rate", MONTHLY_PASS)
         printer.rule()
 
         printer.setAlignment(ALIGN_CENTER)
         printer.printText("Keep this stub.\n")
-        printer.printText("Pay on exit. Cash only.\n")
+        if (!stub.isMonthlyPass) printer.printText("Pay on exit.\n")
+        printer.notice()
         printer.feedAndReset()
     }
 
@@ -119,19 +121,25 @@ class H10sStubPrinter(
         printer.row("Time in", receipt.entryAt)
         printer.row("Time out", receipt.exitAt)
         printer.row("Duration", receipt.stayLabel)
-        printer.row("Rate", receipt.ratePlanName)
+        printer.row("Rate", if (receipt.isMonthlyPass) MONTHLY_PASS else receipt.ratePlanName)
         printer.rule()
 
         printer.setTextBold(true)
         printer.row("AMOUNT DUE", receipt.feeAmount)
         printer.setTextBold(false)
-        printer.row("Cash", receipt.amountTendered)
-        printer.row("Change", receipt.changeGiven)
+        if (receipt.paidTo != null) {
+            printer.row("Paid via", receipt.paidTo)
+            printer.row("Ref (last 4)", receipt.referenceLast4.orEmpty())
+        } else {
+            printer.row("Cash", receipt.amountTendered)
+            printer.row("Change", receipt.changeGiven)
+        }
         printer.rule()
 
         printer.row("Attendant", receipt.attendantName)
         printer.setAlignment(ALIGN_CENTER)
         printer.printText("Thank you.\n")
+        printer.notice()
         printer.feedAndReset()
     }
 
@@ -188,6 +196,16 @@ class H10sStubPrinter(
         printText("${ReceiptLayout.rule()}\n")
     }
 
+    /** The liability notice, last on every slip. See [ReceiptNotice]. */
+    private fun PrinterInterface.notice() {
+        rule()
+        setAlignment(ALIGN_CENTER)
+        setTextBold(true)
+        printText("${ReceiptNotice.TITLE}\n")
+        setTextBold(false)
+        ReceiptNotice.bodyLines().forEach { line -> printText("$line\n") }
+    }
+
     /** Enough blank lines that the tear-off edge clears the print head. */
     private fun PrinterInterface.feedAndReset() {
         nextLine(FEED_LINES)
@@ -205,6 +223,8 @@ class H10sStubPrinter(
 
     private companion object {
         const val TAG = "H10sStubPrinter"
+
+        const val MONTHLY_PASS = "Monthly pass"
 
         // Documented in the vendor reference: 0 left, 1 centre, 2 right.
         const val ALIGN_LEFT = 0

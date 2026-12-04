@@ -163,6 +163,33 @@ class DefaultAuthRepositoryTest {
         )
     }
 
+    @Test
+    fun `keeps the permissions the api reports`() = runTest {
+        server.enqueue(signInResponse(token = "session-token"))
+        server.enqueue(
+            currentUserResponse(
+                audience = "parking",
+                permissions = """["parking_passes:administer"]""",
+            ),
+        )
+        val repository = repository()
+
+        repository.signIn("parkingattendant@leaseting.com", "parking123")
+
+        val state = repository.sessionState.first { it is SessionState.SignedIn }
+        assertTrue((state as SessionState.SignedIn).attendant.canAdministerPasses)
+    }
+
+    /** A handheld updated mid-shift must not sign its guard out. */
+    @Test
+    fun `still reads a session stored before permissions existed`() {
+        val stored = json.decodeFromString<StoredSession>(
+            """{"token":"t","attendantId":"u","attendantName":"Ana","attendantEmail":"a@x.com"}""",
+        )
+
+        assertTrue(stored.permissions.isEmpty())
+    }
+
     private fun TestScope.repository() = DefaultAuthRepository(
         authApi = authApi,
         sessionStore = sessionStore,
@@ -233,6 +260,7 @@ class DefaultAuthRepositoryTest {
         audience: String,
         name: String = "Parking Attendant",
         displayName: String? = null,
+        permissions: String = "[]",
     ) = MockResponse()
         .setResponseCode(200)
         .setBody(
@@ -246,7 +274,8 @@ class DefaultAuthRepositoryTest {
                 ${displayName?.let { "\"displayName\": \"$it\"," } ?: ""}
                 "email": "parkingattendant@leaseting.com",
                 "organizationRole": "parking_attendant",
-                "audience": "$audience"
+                "audience": "$audience",
+                "permissions": $permissions
               }
             }
             """.trimIndent(),

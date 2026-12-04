@@ -44,18 +44,44 @@ data class ParkingShiftDto(
     val openedAt: String,
     val terminalId: String,
     val terminalName: String,
+    val propertyId: String,
     val propertyName: String,
     val expectedCash: String? = null,
     val declaredCash: String? = null,
 )
 
-/** `GET /parking/shifts/{id}/summary`. */
+/**
+ * `GET /parking/shifts/{id}/summary`.
+ *
+ * `expectedCash` is the drawer only. Exits paid to a payment destination are in
+ * `nonCash` and never part of it; an API from before non-cash exits sends neither
+ * field, which reads as none.
+ */
 @Serializable
 data class ShiftSummaryDto(
     val shiftId: String,
     val entryCount: Int,
     val paidExitCount: Int,
     val expectedCash: String,
+    val nonCashTotal: String? = null,
+    val nonCash: List<ShiftNonCashLineDto> = emptyList(),
+)
+
+/** The exits one payment destination took this shift. */
+@Serializable
+data class ShiftNonCashLineDto(
+    val destinationId: String,
+    val destinationName: String,
+    val exits: Int,
+    val amount: String,
+)
+
+/** `GET /parking/shifts/{id}/payment-destinations`: where the shift's property takes non-cash. */
+@Serializable
+data class PaymentDestinationDto(
+    val id: String,
+    val displayName: String,
+    val providerName: String = "",
 )
 
 /** `POST /parking/shifts/{id}/declare`. */
@@ -71,6 +97,33 @@ data class CreateSessionRequest(
     val shiftId: String,
     val vehicleTypeId: String,
     val plateNumber: String,
+    /** Absent from the body when null. */
+    val passId: String? = null,
+)
+
+/**
+ * `GET /parking-passes/plate-check` and `GET /parking-passes/card-check`. See
+ * `docs/api-needs.md`.
+ */
+@Serializable
+data class PassCheckDto(
+    /** `valid`, `lapsed` or `none`. */
+    val reason: String,
+    val passId: String? = null,
+    val holderName: String? = null,
+    val paidUntil: String? = null,
+    /** Card check only: a plate check already knows the plate it asked about. */
+    val plateDisplay: String? = null,
+)
+
+/** `PUT /parking-passes/{id}/card`. */
+@Serializable
+data class LinkCardRequest(val cardUid: String)
+
+@Serializable
+data class PassCardDto(
+    val passId: String,
+    val cardUid: String,
 )
 
 /**
@@ -98,9 +151,31 @@ data class ParkingSessionDto(
     val entryAttendantDisplayName: String? = null,
     /** Null until the stay is paid. */
     val exitAttendantDisplayName: String? = null,
+    val passId: String? = null,
+    /** `CASH` or `ONLINE`. Absent from an API that predates non-cash exits: cash. */
+    val paymentMethod: String? = null,
+    /** Where a non-cash exit was paid. Null on cash. */
+    val paymentDestinationName: String? = null,
+    /** The last 4 of the payer's reference, in capitals. Null on cash. */
+    val paymentReferenceLast4: String? = null,
 )
 
-/** `GET /parking/sessions/{id}/fee-preview`. */
+/** One live plan's price for a stay, as the API priced it. */
+@Serializable
+data class RateQuoteDto(
+    val ratePlanId: String,
+    val ratePlanName: String,
+    val feeAmount: String,
+)
+
+/**
+ * `GET /parking/sessions/{id}/fee-preview`.
+ *
+ * Asked without a plan, so `ratePlanName` and `feeAmount` are the best rate: the
+ * cheapest of the organization's live plans for this stay. `quotes` is every live
+ * plan that prices it, cheapest first, which is what the guard can switch between.
+ * An API from before best rate sends neither `bestRate` nor `quotes`.
+ */
 @Serializable
 data class FeeQuoteDto(
     val sessionId: String,
@@ -112,19 +187,39 @@ data class FeeQuoteDto(
     val stayMinutes: Int,
     val billedMinutes: Int,
     val graceMinutes: Int,
-    val ratePlanName: String,
+    /** Null when a pass covers the stay. */
+    val ratePlanId: String? = null,
+    /** Null when a pass covers the stay. */
+    val ratePlanName: String? = null,
     val feeAmount: String,
+    val passId: String? = null,
+    /** Null when a pass covers the stay. */
+    val bestRate: RateQuoteDto? = null,
+    val quotes: List<RateQuoteDto> = emptyList(),
 )
 
 /**
  * `POST /parking/sessions/{id}/exit`.
  *
- * No fee and no method: v1 is cash, and the amount owed is the API's to decide.
- * There is no waive field by design — a fee the guard disputes is an admin void
- * in the web client, never a number typed at the gate.
+ * No fee: the amount owed is the API's to decide, priced again at the moment of
+ * collection. `ratePlanId` names one of the plans the API quoted, and only when the
+ * guard switched away from the best rate. There is no waive field by design — a fee
+ * the guard disputes is an admin void in the web client, never a number typed at
+ * the gate.
+ *
+ * A cash exit at the best rate sends only `shiftId` and `amountTendered`, the body
+ * every API version accepts. Absent fields stay out of the body (`explicitNulls`
+ * is off), which matters because the API refuses fields it does not know.
  */
 @Serializable
 data class ExitSessionRequest(
     val shiftId: String,
+    /** Cash handed over, or for a non-cash payment the fee the payer sent. */
     val amountTendered: String,
+    val ratePlanId: String? = null,
+    /** `ONLINE` for a non-cash payment. Absent: cash. */
+    val method: String? = null,
+    val destinationId: String? = null,
+    val referenceLast4: String? = null,
+    val reference: String? = null,
 )

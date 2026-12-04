@@ -15,11 +15,13 @@ import javax.crypto.spec.GCMParameterSpec
  * The session token is a long-lived credential on a device that lives in a
  * guard house, so it is not written to disk in the clear. The key is not
  * exportable, so a copied DataStore file is useless off the handheld.
+ *
+ * Open so a JVM test can stand in for the Keystore, which only exists on a device.
  */
-class SessionCipher(private val keyAlias: String) {
+open class SessionCipher(private val keyAlias: String) {
 
     /** Base64 of `iv || ciphertext`. GCM authenticates, so tampering fails to decrypt. */
-    fun encrypt(plainText: String): String {
+    open fun encrypt(plainText: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey())
         val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
@@ -31,7 +33,7 @@ class SessionCipher(private val keyAlias: String) {
      * backup, a corrupt entry. Callers treat that as "no session", which is the
      * safe reading: the guard signs in again.
      */
-    fun decrypt(cipherText: String): String? = runCatching {
+    open fun decrypt(cipherText: String): String? = runCatching {
         val bytes = Base64.decode(cipherText, Base64.NO_WRAP)
         if (bytes.size <= IV_LENGTH) return null
 

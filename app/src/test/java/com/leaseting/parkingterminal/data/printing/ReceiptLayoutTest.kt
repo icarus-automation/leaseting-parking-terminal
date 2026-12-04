@@ -283,4 +283,60 @@ class ReceiptLayoutTest {
             assertEquals(line, ReceiptLayout.COLUMNS, ReceiptLayout.cells(line))
         }
     }
+
+    /**
+     * The liability notice that closes both the stub and the receipt. It is
+     * legal wording, so every word reaches the paper whole and in order: broken
+     * between words, never through one, and never wider than the roll.
+     */
+    @Test
+    fun `prints the liability notice whole at the foot of every slip`() {
+        val paper = ReceiptNotice.bodyLines()
+
+        assertEquals(
+            """
+            The building management shall
+            not be held liable for any loss,
+            damage, theft, or accident
+            involving vehicles, motorcycles,
+            bicycles, e-trikes, or any
+            personal belongings left inside
+            them while parked within the
+            premises.
+            """.trimIndent(),
+            paper.joinToString("\n"),
+        )
+        assertEquals(ReceiptNotice.BODY, paper.joinToString(" "))
+
+        (paper + ReceiptNotice.TITLE).forEach { line ->
+            assertTrue(line, ReceiptLayout.cells(line) <= ReceiptLayout.COLUMNS)
+        }
+    }
+
+    /**
+     * A non-cash exit prints where the money went and the payer's reference in
+     * place of cash and change: nothing went in the drawer and nothing came back.
+     */
+    @Test
+    fun `prints where a non-cash payment went in place of cash and change`() {
+        val rows = listOf(
+            "AMOUNT DUE" to "₱1,200.00",
+            "Paid via" to "GCash 0917",
+            "Ref (last 4)" to "K9X2",
+        )
+
+        val paper = rows.flatMap { (label, value) -> ReceiptLayout.row(label, value) }
+
+        assertEquals(
+            """
+            AMOUNT DUE            ₱1,200.00
+            Paid via              GCash 0917
+            Ref (last 4)                K9X2
+            """.trimIndent(),
+            paper.joinToString("\n"),
+        )
+        paper.forEach { line ->
+            assertEquals(line, ReceiptLayout.COLUMNS, ReceiptLayout.cells(line))
+        }
+    }
 }

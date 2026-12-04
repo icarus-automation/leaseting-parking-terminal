@@ -77,6 +77,7 @@ class DefaultAuthRepository(
                     attendantId = user.id,
                     attendantName = user.attendantDisplayName(),
                     attendantEmail = user.email,
+                    permissions = user.permissions,
                 ),
             )
             SignInResult.Success
@@ -155,6 +156,7 @@ class DefaultAuthRepository(
         id = attendantId,
         name = attendantName,
         email = attendantEmail,
+        permissions = permissions,
     )
 
     /** Internal two-case result so each step can report why it stopped. */

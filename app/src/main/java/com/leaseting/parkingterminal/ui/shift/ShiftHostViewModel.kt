@@ -41,9 +41,14 @@ class ShiftHostViewModel(private val parkingRepository: ParkingRepository) : Vie
      * session appears — at sign-in, and on a cold start with a stored one — so a
      * handheld that restarted mid-shift comes back to the same till instead of
      * asking the guard to open a second one.
+     *
+     * The catalog is read alongside rather than after. Whichever way the shift
+     * question is answered, the next screen needs it: the picker lists its
+     * terminals, and the gate's entry form draws its vehicle types from it.
      */
     fun refresh() {
         _hasCheckedShift.value = false
+        viewModelScope.launch { parkingRepository.loadCatalog(refresh = true) }
         viewModelScope.launch {
             parkingRepository.refreshShift()
             _hasCheckedShift.value = true

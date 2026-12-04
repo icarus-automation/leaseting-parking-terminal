@@ -31,6 +31,8 @@ data class EntryStub(
     val entryAt: String,
     /** The person who booked it in, never a role. */
     val attendantName: String,
+    /** The stay is linked to a pass, so the stub says so instead of asking for cash. */
+    val isMonthlyPass: Boolean,
 )
 
 /** The receipt for a collected exit. Amounts are already formatted for paper. */
@@ -48,6 +50,15 @@ data class ExitReceipt(
     val amountTendered: String,
     val changeGiven: String,
     val attendantName: String,
+    /** A pass covered the stay. It has no rate plan to name. */
+    val isMonthlyPass: Boolean,
+    /**
+     * Where a non-cash payment was sent. Null on cash, which prints the cash handed
+     * over and the change instead.
+     */
+    val paidTo: String? = null,
+    /** The last 4 of the payer's reference, printed under [paidTo]. */
+    val referenceLast4: String? = null,
 )
 
 /**

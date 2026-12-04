@@ -6,6 +6,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -33,6 +34,10 @@ private val amountFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale
 private val timeFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm a", Locale.US)
 
+/** The same date without a clock, for a paid-until day. */
+private val dateFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US)
+
 const val PESO_SIGN = "₱"
 
 /** `₱1,234.50`. Always two decimals: a fee is a price, not a measurement. */
@@ -45,6 +50,8 @@ fun formatAmountPlain(amount: BigDecimal): String =
 
 fun formatTime(instant: Instant): String =
     timeFormatter.format(instant.atZone(ZoneId.systemDefault()))
+
+fun formatDate(date: LocalDate): String = dateFormatter.format(date)
 
 /**
  * `2h 30m`, or `45m` under the hour. Minutes only — a guard reading a duration

@@ -288,6 +288,7 @@ private fun GateScreenPreview() {
                 openedAt = Instant.parse("2026-09-07T06:00:00Z"),
                 terminalId = "t1",
                 terminalName = "Basement",
+                propertyId = "p1",
                 propertyName = "Brickstone",
                 expectedCash = null,
                 declaredCash = null,
