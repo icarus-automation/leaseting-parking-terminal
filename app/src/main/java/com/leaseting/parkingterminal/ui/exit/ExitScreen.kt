@@ -41,6 +41,7 @@ import com.leaseting.parkingterminal.domain.parking.ParkingSessionStatus
 import com.leaseting.parkingterminal.domain.parking.PaymentDestination
 import com.leaseting.parkingterminal.domain.parking.PaymentMethod
 import com.leaseting.parkingterminal.domain.parking.RateQuote
+import com.leaseting.parkingterminal.ui.components.ActionBar
 import com.leaseting.parkingterminal.ui.components.CardDivider
 import com.leaseting.parkingterminal.ui.components.CardTone
 import com.leaseting.parkingterminal.ui.components.ConfirmationHeader
@@ -147,6 +148,11 @@ private fun ExitScreen(
         actions = {
             TerminalBarAction(text = stringResource(R.string.action_done), onClick = onDone)
         },
+        bottomBar = {
+            if (uiState.stage == Stage.Collecting) {
+                CollectBar(uiState = uiState, onCollect = actions.onCollect)
+            }
+        },
     ) { innerPadding ->
         ScreenColumn(innerPadding) {
             // Pricing, then collecting, then the receipt. Each replaces the last
@@ -174,12 +180,6 @@ private fun ExitScreen(
                         Stage.Collecting -> uiState.quote?.let { quote ->
                             if (uiState.isPassExit) {
                                 FeeCard(quote = quote, uiState = uiState)
-                                PrimaryAction(
-                                    text = stringResource(R.string.exit_close_pass),
-                                    onClick = actions.onCollect,
-                                    enabled = uiState.canCollect,
-                                    isBusy = uiState.isCollecting,
-                                )
                             } else {
                                 CollectForm(quote = quote, uiState = uiState, actions = actions)
                             }
@@ -227,12 +227,25 @@ private fun CollectForm(
                 CashFields(uiState = uiState, actions = actions)
             }
         }
+    }
+}
 
+/**
+ * Taking the payment, always in reach: the fee, rate and payment cards are
+ * taller than the handheld once the keyboard is up.
+ */
+@Composable
+private fun CollectBar(uiState: ExitUiState, onCollect: () -> Unit, modifier: Modifier = Modifier) {
+    ActionBar(modifier = modifier) {
         PrimaryAction(
             text = stringResource(
-                if (uiState.isNonCash) R.string.exit_confirm_non_cash else R.string.exit_collect,
+                when {
+                    uiState.isPassExit -> R.string.exit_close_pass
+                    uiState.isNonCash -> R.string.exit_confirm_non_cash
+                    else -> R.string.exit_collect
+                },
             ),
-            onClick = actions.onCollect,
+            onClick = onCollect,
             enabled = uiState.canCollect,
             isBusy = uiState.isCollecting,
         )

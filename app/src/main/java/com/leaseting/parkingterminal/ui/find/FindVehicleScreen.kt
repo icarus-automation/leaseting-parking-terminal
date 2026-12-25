@@ -206,7 +206,13 @@ private fun FindVehicleScreen(
                     ) {
                         item(key = "section") {
                             EyebrowLabel(
-                                text = stringResource(R.string.find_section_in_park),
+                                text = stringResource(
+                                    if (uiState.isShowingSimilarPlates) {
+                                        R.string.find_section_similar
+                                    } else {
+                                        R.string.find_section_in_park
+                                    },
+                                ),
                                 modifier = Modifier.padding(bottom = Spacing.Small),
                             )
                         }

@@ -272,7 +272,7 @@ The application lays rows out itself instead, in
   rather than dropped.
 
 ```text
-Time out    09 Sep 2026, 7:46 PM
+Time out   Dec 25, 2026, 7:46 PM
 Attendant      Parking Attendant
 ```
 

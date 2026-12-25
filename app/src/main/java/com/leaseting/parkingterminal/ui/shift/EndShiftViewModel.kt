@@ -21,6 +21,8 @@ data class EndShiftUiState(
     val summary: ShiftSummary? = null,
     val declaredInput: String = "",
     val note: String = "",
+    /** The guard asked to submit and is checking the count. Nothing is sent yet. */
+    val isConfirming: Boolean = false,
     val isSubmitting: Boolean = false,
     /** Set once the API has the declaration. The screen shows the hand-over. */
     val declared: ParkingShift? = null,
@@ -85,12 +87,21 @@ class EndShiftViewModel(private val parkingRepository: ParkingRepository) : View
         _uiState.update { it.copy(note = note) }
     }
 
+    /** Asks first: a declared shift cannot be reopened or counted again here. */
     fun onSubmit() {
+        _uiState.update { it.copy(isConfirming = it.canSubmit) }
+    }
+
+    fun onSubmitCancelled() {
+        _uiState.update { it.copy(isConfirming = false) }
+    }
+
+    fun onSubmitConfirmed() {
         val state = _uiState.value
         val declaredCash = state.declaredCash ?: return
-        if (!state.canSubmit) return
+        if (!state.isConfirming || !state.canSubmit) return
 
-        _uiState.update { it.copy(isSubmitting = true, failure = null) }
+        _uiState.update { it.copy(isConfirming = false, isSubmitting = true, failure = null) }
         viewModelScope.launch {
             when (val result = parkingRepository.declareShift(declaredCash, state.note)) {
                 is ParkingResult.Success ->

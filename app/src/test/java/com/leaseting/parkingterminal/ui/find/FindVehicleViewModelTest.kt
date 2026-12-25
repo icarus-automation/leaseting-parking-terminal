@@ -4,9 +4,11 @@ import com.leaseting.parkingterminal.ui.FakeGate
 import com.leaseting.parkingterminal.ui.FakeGate.Companion.sessionJson
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +57,44 @@ class FindVehicleViewModelTest {
         // One request for the whole plate, not one per keystroke.
         assertTrue(gate.takeRequest().path.orEmpty().contains("plate=ABC"))
         assertEquals(REQUESTS_BEFORE_TYPING + 1, gate.requestCount)
+    }
+
+    @Test
+    fun `does not search again for a space or a hyphen`() = runTest {
+        gate.open()
+        gate.respond("[]")
+        val viewModel = FindVehicleViewModel(gate.repository)
+        viewModel.uiState.first { !it.isLoading }
+        gate.takeRequest()
+
+        gate.respond("[${sessionJson()}]")
+        viewModel.onPlateQueryChange("ABC")
+        viewModel.uiState.first { it.sessions.isNotEmpty() }
+        viewModel.onPlateQueryChange("ABC ")
+        advanceUntilIdle()
+        viewModel.onPlateQueryChange("ABC-")
+        advanceUntilIdle()
+
+        assertEquals(REQUESTS_BEFORE_TYPING + 1, gate.requestCount)
+    }
+
+    @Test
+    fun `says when the plates found are only similar to the one typed`() = runTest {
+        gate.open()
+        gate.respond("[]")
+        val viewModel = FindVehicleViewModel(gate.repository)
+        viewModel.uiState.first { !it.isLoading }
+
+        gate.respond("[${sessionJson()}]")
+        viewModel.onPlateQueryChange("abd-1234")
+        val similar = viewModel.uiState.first { it.sessions.isNotEmpty() }
+        assertTrue(similar.isShowingSimilarPlates)
+
+        // The same vehicle, typed right but spaced differently, is an exact match.
+        gate.respond("[${sessionJson()}]")
+        viewModel.onPlateQueryChange("abc-1234")
+        val exact = viewModel.uiState.first { it.searchedPlate == "ABC-1234" }
+        assertFalse(exact.isShowingSimilarPlates)
     }
 
     private companion object {

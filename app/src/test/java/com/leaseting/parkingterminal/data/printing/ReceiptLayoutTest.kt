@@ -34,7 +34,7 @@ class ReceiptLayoutTest {
 
     @Test
     fun `counts plain text one cell to the character`() {
-        assertEquals(20, ReceiptLayout.cells("09 Sep 2026, 7:46 PM"))
+        assertEquals(21, ReceiptLayout.cells("Dec 25, 2026, 7:46 PM"))
         assertEquals(0, ReceiptLayout.cells(""))
     }
 
@@ -91,16 +91,16 @@ class ReceiptLayoutTest {
     @Test
     fun `keeps a printed timestamp on one line`() {
         assertEquals(
-            listOf("Time in     09 Sep 2026, 7:46 PM"),
-            ReceiptLayout.row("Time in", "09 Sep 2026, 7:46 PM"),
+            listOf("Time in    Dec 25, 2026, 7:46 PM"),
+            ReceiptLayout.row("Time in", "Dec 25, 2026, 7:46 PM"),
         )
     }
 
     @Test
     fun `keeps the longest timestamp of the day on one line`() {
         assertEquals(
-            listOf("Time out   09 Sep 2026, 11:46 PM"),
-            ReceiptLayout.row("Time out", "09 Sep 2026, 11:46 PM"),
+            listOf("Time out  Dec 25, 2026, 11:46 PM"),
+            ReceiptLayout.row("Time out", "Dec 25, 2026, 11:46 PM"),
         )
     }
 
@@ -151,7 +151,7 @@ class ReceiptLayoutTest {
     @Test
     fun `never lets a line run past the paper`() {
         val values = listOf(
-            "09 Sep 2026, 11:46 PM",
+            "Dec 25, 2026, 11:46 PM",
             "₱1,850.00",
             "Maria Cristina Dela Cruz Santos Villanueva",
             "Overnight Flat Rate, Weekends And Holidays",
@@ -219,7 +219,7 @@ class ReceiptLayoutTest {
         val rows = listOf(
             "Plate" to "ABC 1234",
             "Vehicle" to "Car",
-            "Time in" to "09 Sep 2026, 5:16 PM",
+            "Time in" to "Dec 25, 2026, 5:16 PM",
             "Attendant" to "Ana Reyes",
         )
 
@@ -229,7 +229,7 @@ class ReceiptLayoutTest {
             """
             Plate                   ABC 1234
             Vehicle                      Car
-            Time in     09 Sep 2026, 5:16 PM
+            Time in    Dec 25, 2026, 5:16 PM
             Attendant              Ana Reyes
             """.trimIndent(),
             paper.joinToString("\n"),
@@ -250,8 +250,8 @@ class ReceiptLayoutTest {
             "Stub" to "A3KD-9MPQ",
             "Plate" to "ABC 1234",
             "Vehicle" to "Car",
-            "Time in" to "09 Sep 2026, 5:16 PM",
-            "Time out" to "09 Sep 2026, 7:46 PM",
+            "Time in" to "Dec 25, 2026, 5:16 PM",
+            "Time out" to "Dec 25, 2026, 7:46 PM",
             "Duration" to "2h 30m",
             "Rate" to "Hourly",
             "AMOUNT DUE" to "₱150.00",
@@ -267,8 +267,8 @@ class ReceiptLayoutTest {
             Stub                   A3KD-9MPQ
             Plate                   ABC 1234
             Vehicle                      Car
-            Time in     09 Sep 2026, 5:16 PM
-            Time out    09 Sep 2026, 7:46 PM
+            Time in    Dec 25, 2026, 5:16 PM
+            Time out   Dec 25, 2026, 7:46 PM
             Duration                  2h 30m
             Rate                      Hourly
             AMOUNT DUE              ₱150.00

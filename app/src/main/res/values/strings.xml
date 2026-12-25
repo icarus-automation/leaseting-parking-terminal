@@ -48,6 +48,7 @@
     <string name="terminal_picker_section">Terminals</string>
     <string name="terminal_picker_empty_title">No terminals available</string>
     <string name="terminal_picker_empty_body">Ask an administrator to add a terminal under Settings &gt; Parking Management, then try again.</string>
+    <string name="terminal_picker_sign_out_body">You will need your email and password to use this terminal again.</string>
 
     <!-- Gate -->
     <string name="gate_shift_opened">Shift opened %1$s</string>
@@ -59,7 +60,7 @@
     <string name="gate_action_entry">Vehicle in</string>
     <string name="gate_action_exit">Vehicle out</string>
     <string name="gate_action_end_shift">End shift</string>
-    <string name="gate_sign_out_body">Your shift stays open and you will come back to it. You will need your email and password to use this terminal again.</string>
+    <string name="gate_sign_out_body">Your shift at %1$s stays open and you will come back to it. You will need your email and password to use this terminal again.</string>
 
     <!-- Entry -->
     <string name="entry_title">Vehicle in</string>
@@ -88,6 +89,7 @@
     <string name="find_code_already_settled">Stub %1$s has already been paid.</string>
     <string name="find_plate_label">Search by plate</string>
     <string name="find_section_in_park">In the park</string>
+    <string name="find_section_similar">No exact match. Similar plates</string>
     <string name="find_loading">Loading the park…</string>
     <string name="find_empty_list">Nothing is in the park</string>
     <string name="find_empty_list_body">Vehicles show up here as soon as they are recorded in at this terminal.</string>
@@ -142,6 +144,9 @@
     <string name="end_shift_variance_over">Over by</string>
     <string name="end_shift_variance_short">Short by</string>
     <string name="end_shift_submit">Submit for verification</string>
+    <string name="end_shift_confirm_title">Submit shift count?</string>
+    <string name="end_shift_confirm_body">This ends your shift and sends the count to a supervisor. You cannot change it or reopen the shift afterwards.</string>
+    <string name="end_shift_confirm_submit">Submit count</string>
     <string name="end_shift_footnote">A supervisor counts the cash again and verifies your count. Non-cash payments are not part of it. A shift cannot be reopened once submitted.</string>
     <string name="end_shift_declared_title">Shift submitted</string>
     <string name="end_shift_declared_body">A supervisor will count the cash and verify it in the Leaseting web app. Hand the cash over as usual.</string>

@@ -31,6 +31,7 @@ import com.leaseting.parkingterminal.domain.parking.NonCashLine
 import com.leaseting.parkingterminal.domain.parking.ShiftSummary
 import com.leaseting.parkingterminal.ui.components.CardDivider
 import com.leaseting.parkingterminal.ui.components.CardTone
+import com.leaseting.parkingterminal.ui.components.ConfirmDialog
 import com.leaseting.parkingterminal.ui.components.ConfirmationHeader
 import com.leaseting.parkingterminal.ui.components.DetailRow
 import com.leaseting.parkingterminal.ui.components.EmptyState
@@ -69,6 +70,8 @@ fun EndShiftScreen(
         onDeclaredChange = viewModel::onDeclaredChange,
         onNoteChange = viewModel::onNoteChange,
         onSubmit = viewModel::onSubmit,
+        onSubmitConfirmed = viewModel::onSubmitConfirmed,
+        onSubmitCancelled = viewModel::onSubmitCancelled,
         onRetry = viewModel::load,
         onFailureShown = viewModel::onFailureShown,
         onCancel = onCancel,
@@ -82,6 +85,8 @@ private fun EndShiftScreen(
     onDeclaredChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onSubmitConfirmed: () -> Unit,
+    onSubmitCancelled: () -> Unit,
     onRetry: () -> Unit,
     onFailureShown: () -> Unit,
     onCancel: () -> Unit,
@@ -146,6 +151,37 @@ private fun EndShiftScreen(
                 }
             }
         }
+    }
+
+    if (uiState.isConfirming) {
+        SubmitCountDialog(
+            uiState = uiState,
+            onConfirm = onSubmitConfirmed,
+            onDismiss = onSubmitCancelled,
+        )
+    }
+}
+
+/** The count and its variance once more, before they go to a supervisor for good. */
+@Composable
+private fun SubmitCountDialog(
+    uiState: EndShiftUiState,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmDialog(
+        title = stringResource(R.string.end_shift_confirm_title),
+        body = stringResource(R.string.end_shift_confirm_body),
+        confirmText = stringResource(R.string.end_shift_confirm_submit),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    ) {
+        DetailRow(
+            label = stringResource(R.string.end_shift_counted_label),
+            value = formatAmount(uiState.declaredCash ?: BigDecimal.ZERO),
+            valueColor = MaterialTheme.colorScheme.onSurface,
+        )
+        uiState.variance?.let { variance -> VarianceRow(variance) }
     }
 }
 
@@ -335,29 +371,51 @@ private val EndShiftUiState.stage: Stage
         else -> Stage.Declaring
     }
 
+private val PREVIEW_STATE = EndShiftUiState(
+    isLoading = false,
+    summary = ShiftSummary(
+        shiftId = "s1",
+        entryCount = 24,
+        paidExitCount = 19,
+        expectedCash = BigDecimal("1850.00"),
+        nonCashTotal = BigDecimal("650.00"),
+        nonCash = listOf(
+            NonCashLine("GCash 0917", 3, BigDecimal("450.00")),
+            NonCashLine("Maya 0918", 1, BigDecimal("200.00")),
+        ),
+    ),
+    declaredInput = "1830",
+)
+
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 private fun EndShiftPreview() {
     LeasetingParkingTerminalTheme {
         EndShiftScreen(
-            uiState = EndShiftUiState(
-                isLoading = false,
-                summary = ShiftSummary(
-                    shiftId = "s1",
-                    entryCount = 24,
-                    paidExitCount = 19,
-                    expectedCash = BigDecimal("1850.00"),
-                    nonCashTotal = BigDecimal("650.00"),
-                    nonCash = listOf(
-                        NonCashLine("GCash 0917", 3, BigDecimal("450.00")),
-                        NonCashLine("Maya 0918", 1, BigDecimal("200.00")),
-                    ),
-                ),
-                declaredInput = "1830",
-            ),
+            uiState = PREVIEW_STATE,
             onDeclaredChange = {},
             onNoteChange = {},
             onSubmit = {},
+            onSubmitConfirmed = {},
+            onSubmitCancelled = {},
+            onRetry = {},
+            onFailureShown = {},
+            onCancel = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun EndShiftConfirmPreview() {
+    LeasetingParkingTerminalTheme {
+        EndShiftScreen(
+            uiState = PREVIEW_STATE.copy(isConfirming = true),
+            onDeclaredChange = {},
+            onNoteChange = {},
+            onSubmit = {},
+            onSubmitConfirmed = {},
+            onSubmitCancelled = {},
             onRetry = {},
             onFailureShown = {},
             onCancel = {},

@@ -3,7 +3,9 @@ package com.leaseting.parkingterminal.ui.components
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -26,6 +28,28 @@ fun StatusBarIcons(onDarkBackground: Boolean) {
     SideEffect {
         WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
             !onDarkBackground
+    }
+}
+
+/**
+ * Hands the keyboard's height to the layout while this is on screen, instead of
+ * letting the platform slide the whole window up to reach the focused field.
+ * Something pinned above the keyboard would be moved twice otherwise. Screens
+ * with nothing pinned keep the platform's own behaviour.
+ */
+@Composable
+fun ResizeForKeyboard() {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+
+    val window = view.context.findActivity()?.window ?: return
+    DisposableEffect(window) {
+        val previous = window.attributes.softInputMode
+        // Deprecated for windows that fit the system bars. This one draws behind
+        // them, where it is still what stops the window from panning.
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        onDispose { window.setSoftInputMode(previous) }
     }
 }
 

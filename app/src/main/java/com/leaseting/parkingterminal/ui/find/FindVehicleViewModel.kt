@@ -10,11 +10,12 @@ import com.leaseting.parkingterminal.domain.parking.ParkingSession
 import com.leaseting.parkingterminal.domain.parking.ParkingSessionStatus
 import com.leaseting.parkingterminal.ui.appContainer
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -28,6 +29,8 @@ data class FindVehicleUiState(
     val isLoading: Boolean = true,
     val isResolvingCode: Boolean = false,
     val sessions: List<ParkingSession> = emptyList(),
+    /** The plate [sessions] answers, which trails [plateQuery] while the guard types. */
+    val searchedPlate: String = "",
     /** Set when a code resolves to an open stay: the screen moves to the exit. */
     val resolvedSessionId: String? = null,
     /**
@@ -40,7 +43,22 @@ data class FindVehicleUiState(
 ) {
     val canSubmitCode: Boolean
         get() = !isResolvingCode && ticketCode.isNotBlank()
+
+    /**
+     * The API found no such plate and sent the ones a typo away. The screen says
+     * so: the guard is about to charge one of these vehicles, and has to look at
+     * the plate rather than trust the search.
+     */
+    val isShowingSimilarPlates: Boolean
+        get() {
+            val searched = plateKey(searchedPlate)
+            return sessions.isNotEmpty() && sessions.none { searched in plateKey(it.plateNumber) }
+        }
 }
+
+/** A plate as the API compares it: `ABC-1234` and `abc 1234` are both `ABC1234`. */
+private fun plateKey(plate: String): String =
+    plate.uppercase().filterNot { it.isWhitespace() || it == '-' }
 
 /**
  * The three ways a guard finds a vehicle on the way out: the stub code, the
@@ -56,6 +74,8 @@ class FindVehicleViewModel(private val parkingRepository: ParkingRepository) : V
     private val _uiState = MutableStateFlow(FindVehicleUiState())
     val uiState: StateFlow<FindVehicleUiState> = _uiState.asStateFlow()
 
+    private var search: Job? = null
+
     init {
         // The whole list is asked for the moment the screen opens: the empty
         // box has nothing to debounce, and the vehicle is already at the barrier.
@@ -63,10 +83,11 @@ class FindVehicleViewModel(private val parkingRepository: ParkingRepository) : V
 
         // After that the list follows the plate box. Debounced because a guard
         // types a plate at a barrier, not into a search engine, and every
-        // keystroke would otherwise be a round trip on a gate network.
+        // keystroke would otherwise be a round trip on a gate network. A space
+        // or a hyphen changes nothing the API compares, so it asks for nothing.
         _uiState
             .map { it.plateQuery.trim() }
-            .distinctUntilChanged()
+            .distinctUntilChangedBy(::plateKey)
             .drop(1)
             .debounce(SEARCH_DEBOUNCE_MS)
             .onEach { load(it) }
@@ -77,8 +98,11 @@ class FindVehicleViewModel(private val parkingRepository: ParkingRepository) : V
 
     private fun load(plate: String) {
         _uiState.update { it.copy(isLoading = true) }
-        viewModelScope.launch {
-            when (val result = parkingRepository.openSessions(plate.takeIf { it.isNotEmpty() })) {
+        // A slow answer to an earlier plate must not replace this one's.
+        search?.cancel()
+        search = viewModelScope.launch {
+            val typed = plate.takeIf { plateKey(it).isNotEmpty() }
+            when (val result = parkingRepository.openSessions(typed)) {
                 is ParkingResult.Success ->
                     _uiState.update { state ->
                         // Only stays still in the park can be exited. A settled
@@ -88,6 +112,7 @@ class FindVehicleViewModel(private val parkingRepository: ParkingRepository) : V
                             sessions = result.value.filter {
                                 it.status == ParkingSessionStatus.OPEN
                             },
+                            searchedPlate = plate,
                         )
                     }
 

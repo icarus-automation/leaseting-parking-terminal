@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.util.Locale
 import java.util.TimeZone
 
@@ -76,9 +77,15 @@ class ParkingFormatTest {
             Locale.setDefault(Locale.forLanguageTag("ar-EG"))
 
             assertEquals(
-                "09 Sep 2026, 7:46 PM",
+                "Dec 25, 2026, 7:46 PM",
+                formatTime(Instant.parse("2026-12-25T11:46:00Z")),
+            )
+            assertEquals(
+                "Sep 9, 2026, 7:46 PM",
                 formatTime(Instant.parse("2026-09-09T11:46:00Z")),
             )
+            assertEquals("Dec 25, 2026", formatDate(LocalDate.parse("2026-12-25")))
+            assertEquals("Sep 9, 2026", formatDate(LocalDate.parse("2026-09-09")))
         } finally {
             TimeZone.setDefault(previousZone)
             Locale.setDefault(previousLocale)

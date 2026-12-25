@@ -32,11 +32,11 @@ private val amountFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale
  * name.
  */
 private val timeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("dd MMM yyyy, h:mm a", Locale.US)
+    DateTimeFormatter.ofPattern("MMM d, yyyy, h:mm a", Locale.US)
 
 /** The same date without a clock, for a paid-until day. */
 private val dateFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.US)
+    DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 const val PESO_SIGN = "₱"
 

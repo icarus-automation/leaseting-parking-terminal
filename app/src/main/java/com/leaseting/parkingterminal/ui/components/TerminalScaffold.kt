@@ -4,8 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -14,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -39,6 +45,7 @@ fun TerminalScaffold(
     snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     StatusBarIcons(onDarkBackground = true)
@@ -64,6 +71,7 @@ fun TerminalScaffold(
                 actions = actions,
             )
         },
+        bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         content = content,
     )
@@ -83,6 +91,31 @@ fun TerminalBarAction(text: String, onClick: () -> Unit, modifier: Modifier = Mo
         ),
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * The action a screen exists for, held at the bottom while the cards scroll
+ * behind it. It rides on top of the on-screen keyboard, and the scaffold ends
+ * the page where it begins, so the last card always scrolls clear of it.
+ */
+@Composable
+fun ActionBar(modifier: Modifier = Modifier, action: @Composable () -> Unit) {
+    ResizeForKeyboard()
+
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier) {
+        Column(
+            modifier = Modifier.windowInsetsPadding(
+                WindowInsets.navigationBars.union(WindowInsets.ime),
+            ),
+        ) {
+            CardDivider()
+            Column(
+                modifier = Modifier.padding(horizontal = Spacing.Gutter, vertical = Spacing.Medium),
+            ) {
+                action()
+            }
+        }
     }
 }
 

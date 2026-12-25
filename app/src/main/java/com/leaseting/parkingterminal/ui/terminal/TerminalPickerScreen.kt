@@ -20,7 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.leaseting.parkingterminal.R
 import com.leaseting.parkingterminal.domain.parking.ParkingTerminal
 import com.leaseting.parkingterminal.ui.components.CardTone
+import com.leaseting.parkingterminal.ui.components.ConfirmDialog
 import com.leaseting.parkingterminal.ui.components.EmptyState
 import com.leaseting.parkingterminal.ui.components.EyebrowLabel
 import com.leaseting.parkingterminal.ui.components.LoadingState
@@ -74,6 +77,7 @@ private fun TerminalPickerScreen(
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var isConfirmingSignOut by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val failureMessage = uiState.failure?.userMessage()
     val standard = motion.standard
@@ -92,7 +96,7 @@ private fun TerminalPickerScreen(
         actions = {
             TerminalBarAction(
                 text = stringResource(R.string.action_sign_out),
-                onClick = onSignOut,
+                onClick = { isConfirmingSignOut = true },
             )
         },
     ) { innerPadding ->
@@ -144,6 +148,19 @@ private fun TerminalPickerScreen(
                 }
             }
         }
+    }
+
+    if (isConfirmingSignOut) {
+        ConfirmDialog(
+            title = stringResource(R.string.sign_out_title),
+            body = stringResource(R.string.terminal_picker_sign_out_body),
+            confirmText = stringResource(R.string.action_sign_out),
+            onConfirm = {
+                isConfirmingSignOut = false
+                onSignOut()
+            },
+            onDismiss = { isConfirmingSignOut = false },
+        )
     }
 }
 

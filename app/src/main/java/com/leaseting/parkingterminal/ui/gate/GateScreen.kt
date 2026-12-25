@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +36,7 @@ import com.leaseting.parkingterminal.domain.parking.ParkingShiftStatus
 import com.leaseting.parkingterminal.domain.parking.ShiftSummary
 import com.leaseting.parkingterminal.ui.components.CardDivider
 import com.leaseting.parkingterminal.ui.components.CardTone
+import com.leaseting.parkingterminal.ui.components.ConfirmDialog
 import com.leaseting.parkingterminal.ui.components.EyebrowLabel
 import com.leaseting.parkingterminal.ui.components.PrimaryAction
 import com.leaseting.parkingterminal.ui.components.ScreenColumn
@@ -145,7 +144,12 @@ private fun GateScreen(
     }
 
     if (isConfirmingSignOut) {
-        SignOutDialog(
+        // Signing out leaves the shift open on purpose: the till is still that
+        // guard's, and they come back to it when they sign in again.
+        ConfirmDialog(
+            title = stringResource(R.string.sign_out_title),
+            body = stringResource(R.string.gate_sign_out_body, shift.terminalName),
+            confirmText = stringResource(R.string.action_sign_out),
             onConfirm = {
                 isConfirmingSignOut = false
                 onSignOut()
@@ -243,34 +247,6 @@ private fun Stat(label: String, value: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
-}
-
-@Composable
-private fun SignOutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.large,
-        title = {
-            Text(
-                text = stringResource(R.string.sign_out_title),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        },
-        // Signing out leaves the shift open on purpose: the till is still that
-        // guard's, and they come back to it when they sign in again.
-        text = {
-            Text(
-                text = stringResource(R.string.gate_sign_out_body),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_sign_out)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-    )
 }
 
 /** Wide enough for four digits, so the two stats stay on the same grid. */
