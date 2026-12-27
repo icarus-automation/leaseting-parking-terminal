@@ -101,6 +101,11 @@ private fun FindVehicleScreen(
     val codeFocus = remember { FocusRequester() }
     val failureMessage = uiState.failure?.userMessage()
     val standard = motion.standard
+    val stageFade = remember(standard) { tween<Float>(standard) }
+    // Compares every plate on the list, so only when the list or its search moves.
+    val isShowingSimilarPlates = remember(uiState.sessions, uiState.searchedPlate) {
+        uiState.isShowingSimilarPlates
+    }
     val settledMessage = uiState.settledCode
         ?.let { stringResource(R.string.find_code_already_settled, formatTicketCode(it)) }
 
@@ -183,7 +188,7 @@ private fun FindVehicleScreen(
 
             Crossfade(
                 targetState = uiState.stage,
-                animationSpec = tween(standard),
+                animationSpec = stageFade,
                 label = "in-park",
             ) { stage ->
                 when (stage) {
@@ -199,33 +204,52 @@ private fun FindVehicleScreen(
                         body = stringResource(R.string.find_empty_search_body),
                     )
 
-                    Stage.Sessions -> LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(Spacing.Gutter),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
-                    ) {
-                        item(key = "section") {
-                            EyebrowLabel(
-                                text = stringResource(
-                                    if (uiState.isShowingSimilarPlates) {
-                                        R.string.find_section_similar
-                                    } else {
-                                        R.string.find_section_in_park
-                                    },
-                                ),
-                                modifier = Modifier.padding(bottom = Spacing.Small),
-                            )
-                        }
-                        items(uiState.sessions, key = { it.id }) { session ->
-                            SessionRow(
-                                session = session,
-                                onClick = { onSessionSelected(session.id) },
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
+                    Stage.Sessions -> SessionList(
+                        sessions = uiState.sessions,
+                        isShowingSimilarPlates = isShowingSimilarPlates,
+                        onSessionSelected = onSessionSelected,
+                    )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The stays to pick from. Apart from the search boxes, and given only the list, so
+ * that typing in either box does not rebuild and measure it again.
+ */
+@Composable
+private fun SessionList(
+    sessions: List<ParkingSession>,
+    isShowingSimilarPlates: Boolean,
+    onSessionSelected: (String) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(Spacing.Gutter),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+    ) {
+        item(key = "section") {
+            EyebrowLabel(
+                text = stringResource(
+                    if (isShowingSimilarPlates) {
+                        R.string.find_section_similar
+                    } else {
+                        R.string.find_section_in_park
+                    },
+                ),
+                modifier = Modifier.padding(bottom = Spacing.Small),
+            )
+        }
+        items(sessions, key = { it.id }) { session ->
+            SessionRow(
+                session = session,
+                // Read here, so that a reload moves it on a row that is otherwise unchanged.
+                elapsed = formatElapsed(session.entryAt),
+                onClick = { onSessionSelected(session.id) },
+                modifier = Modifier.animateItem(),
+            )
         }
     }
 }
@@ -238,6 +262,7 @@ private fun FindVehicleScreen(
 @Composable
 private fun SessionRow(
     session: ParkingSession,
+    elapsed: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -267,7 +292,7 @@ private fun SessionRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            ElapsedBadge(formatElapsed(session.entryAt))
+            ElapsedBadge(elapsed)
         }
     }
 }

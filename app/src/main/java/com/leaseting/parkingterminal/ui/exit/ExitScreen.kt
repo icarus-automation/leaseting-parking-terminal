@@ -85,10 +85,9 @@ fun ExitScreen(
     viewModel: ExitViewModel = viewModel(factory = ExitViewModel.factory(sessionId)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    ExitScreen(
-        uiState = uiState,
-        actions = ExitActions(
+    // Held, so that a keystroke does not hand every card a new set of callbacks.
+    val actions = remember(viewModel) {
+        ExitActions(
             onCashChange = viewModel::onCashChange,
             onCashPreset = viewModel::onCashPreset,
             onPlanSelected = viewModel::onPlanSelected,
@@ -100,7 +99,12 @@ fun ExitScreen(
             onRetryQuote = viewModel::loadQuote,
             onReprint = viewModel::printReceipt,
             onFailureShown = viewModel::onFailureShown,
-        ),
+        )
+    }
+
+    ExitScreen(
+        uiState = uiState,
+        actions = actions,
         onDone = onDone,
         modifier = modifier,
     )
@@ -130,7 +134,7 @@ private fun ExitScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val failureMessage = uiState.failure?.userMessage()
-    val screenSwap = motion.swap()
+    val screenMotion = motion
 
     LaunchedEffect(failureMessage) {
         if (failureMessage != null) {
@@ -160,7 +164,8 @@ private fun ExitScreen(
             // while a driver is waiting at the barrier.
             AnimatedContent(
                 targetState = uiState.stage,
-                transitionSpec = { screenSwap },
+                // Built when the screen changes, not on every keystroke.
+                transitionSpec = { screenMotion.swap() },
                 label = "exit",
             ) { stage ->
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.Gutter)) {
@@ -179,7 +184,11 @@ private fun ExitScreen(
 
                         Stage.Collecting -> uiState.quote?.let { quote ->
                             if (uiState.isPassExit) {
-                                FeeCard(quote = quote, uiState = uiState)
+                                FeeCard(
+                                    quote = quote,
+                                    feeDue = uiState.feeDue,
+                                    chargedPlanName = uiState.chargedPlanName,
+                                )
                             } else {
                                 CollectForm(quote = quote, uiState = uiState, actions = actions)
                             }
@@ -211,15 +220,35 @@ private fun CollectForm(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.Gutter)) {
-        FeeCard(quote = quote, uiState = uiState)
+        // These cards take only what they draw, not the whole state: typing an
+        // amount or a reference then leaves them alone.
+        FeeCard(
+            quote = quote,
+            feeDue = uiState.feeDue,
+            chargedPlanName = uiState.chargedPlanName,
+        )
 
+        val otherQuotes = remember(quote) { uiState.otherQuotes }
         quote.bestRate?.let { best ->
-            RateCard(best = best, uiState = uiState, onPlanSelected = actions.onPlanSelected)
+            RateCard(
+                best = best,
+                otherQuotes = otherQuotes,
+                switchedPlan = uiState.switchedPlan,
+                isCollecting = uiState.isCollecting,
+                onPlanSelected = actions.onPlanSelected,
+            )
         }
 
         SectionCard {
             EyebrowLabel(stringResource(R.string.exit_section_payment))
-            PaymentChoice(uiState = uiState, actions = actions)
+            PaymentChoice(
+                canPayNonCash = uiState.canPayNonCash,
+                destinations = uiState.destinations,
+                selectedDestinationId = uiState.destinationId.takeIf { uiState.isNonCash },
+                destinationsFailed = uiState.destinationsFailed,
+                isCollecting = uiState.isCollecting,
+                actions = actions,
+            )
 
             if (uiState.isNonCash) {
                 NonCashFields(uiState = uiState, actions = actions)
@@ -260,7 +289,9 @@ private fun CollectBar(uiState: ExitUiState, onCollect: () -> Unit, modifier: Mo
 @Composable
 private fun RateCard(
     best: RateQuote,
-    uiState: ExitUiState,
+    otherQuotes: List<RateQuote>,
+    switchedPlan: RateQuote?,
+    isCollecting: Boolean,
     onPlanSelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -269,7 +300,7 @@ private fun RateCard(
     SectionCard(modifier = modifier, verticalSpacing = Spacing.Small) {
         EyebrowLabel(stringResource(R.string.exit_section_rate))
 
-        if (uiState.otherQuotes.isEmpty()) {
+        if (otherQuotes.isEmpty()) {
             Text(text = bestLabel, style = MaterialTheme.typography.titleMedium)
         } else {
             FlowRow(
@@ -278,23 +309,22 @@ private fun RateCard(
             ) {
                 ChoiceChip(
                     label = bestLabel,
-                    selected = uiState.switchedPlan == null,
-                    enabled = !uiState.isCollecting,
+                    selected = switchedPlan == null,
+                    enabled = !isCollecting,
                     onClick = { onPlanSelected(null) },
                 )
-                uiState.otherQuotes.forEach { quote ->
+                otherQuotes.forEach { quote ->
                     ChoiceChip(
                         label = "${quote.ratePlanName} ${formatAmount(quote.feeAmount)}",
-                        selected = uiState.switchedPlan?.ratePlanId == quote.ratePlanId,
-                        enabled = !uiState.isCollecting,
+                        selected = switchedPlan?.ratePlanId == quote.ratePlanId,
+                        enabled = !isCollecting,
                         onClick = { onPlanSelected(quote.ratePlanId) },
                     )
                 }
             }
         }
 
-        val switched = uiState.switchedPlan
-        if (switched != null && switched.feeAmount > best.feeAmount) {
+        if (switchedPlan != null && switchedPlan.feeAmount > best.feeAmount) {
             Text(
                 text = stringResource(R.string.exit_rate_switched),
                 style = MaterialTheme.typography.bodySmall,
@@ -309,30 +339,39 @@ private fun RateCard(
  * a destination to pick and something to send it.
  */
 @Composable
-private fun PaymentChoice(uiState: ExitUiState, actions: ExitActions, modifier: Modifier = Modifier) {
+private fun PaymentChoice(
+    canPayNonCash: Boolean,
+    destinations: List<PaymentDestination>?,
+    /** Null while the payer is on cash. */
+    selectedDestinationId: String?,
+    destinationsFailed: Boolean,
+    isCollecting: Boolean,
+    actions: ExitActions,
+    modifier: Modifier = Modifier,
+) {
     when {
-        uiState.canPayNonCash -> FlowRow(
+        canPayNonCash -> FlowRow(
             modifier = modifier,
             horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
             verticalArrangement = Arrangement.spacedBy(Spacing.Small),
         ) {
             ChoiceChip(
                 label = stringResource(R.string.exit_pay_cash),
-                selected = !uiState.isNonCash,
-                enabled = !uiState.isCollecting,
+                selected = selectedDestinationId == null,
+                enabled = !isCollecting,
                 onClick = { actions.onPaymentSelected(null) },
             )
-            uiState.destinations.orEmpty().forEach { destination ->
+            destinations.orEmpty().forEach { destination ->
                 ChoiceChip(
                     label = destination.displayName,
-                    selected = uiState.isNonCash && uiState.destinationId == destination.id,
-                    enabled = !uiState.isCollecting,
+                    selected = selectedDestinationId == destination.id,
+                    enabled = !isCollecting,
                     onClick = { actions.onPaymentSelected(destination.id) },
                 )
             }
         }
 
-        uiState.destinationsFailed -> TextButton(
+        destinationsFailed -> TextButton(
             onClick = actions.onRetryDestinations,
             modifier = modifier.height(Sizes.MinimumTouchTarget),
         ) {
@@ -455,7 +494,12 @@ private fun NonCashFields(uiState: ExitUiState, actions: ExitActions) {
  * someone in a car.
  */
 @Composable
-private fun FeeCard(quote: FeeQuote, uiState: ExitUiState, modifier: Modifier = Modifier) {
+private fun FeeCard(
+    quote: FeeQuote,
+    feeDue: BigDecimal?,
+    chargedPlanName: String,
+    modifier: Modifier = Modifier,
+) {
     SectionCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.Hair)) {
             Text(
@@ -487,7 +531,7 @@ private fun FeeCard(quote: FeeQuote, uiState: ExitUiState, modifier: Modifier = 
             // The rate card names the plan when the API sent the best rate. An
             // older API sends only the plan it charged, and that goes here.
             if (!quote.isCoveredByPass && quote.bestRate == null) {
-                DetailRow(stringResource(R.string.exit_detail_rate), uiState.chargedPlanName)
+                DetailRow(stringResource(R.string.exit_detail_rate), chargedPlanName)
             }
         }
 
@@ -499,7 +543,7 @@ private fun FeeCard(quote: FeeQuote, uiState: ExitUiState, modifier: Modifier = 
                 text = if (quote.isCoveredByPass) {
                     stringResource(R.string.pass_monthly)
                 } else {
-                    formatAmount(uiState.feeDue ?: quote.feeAmount)
+                    formatAmount(feeDue ?: quote.feeAmount)
                 },
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.primary,

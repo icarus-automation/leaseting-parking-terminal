@@ -196,7 +196,7 @@ class ReceiptLayoutTest {
 
     /**
      * A person's name, which is what an Attendant line carries now that the API
-     * sends `displayName`. See `docs/integrations/attendant-display-name.md`.
+     * sends `displayName`. See `docs/api-needs.md`.
      */
     @Test
     fun `keeps an attendant's person name on one line`() {

@@ -16,6 +16,11 @@ local.properties
 
 vendor/h10s/
 
+# The release signing key and its password. This repository is public.
+keystore.properties
+*.jks
+*.keystore
+
 # Kotlin build session data
 .kotlin/
 

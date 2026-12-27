@@ -22,6 +22,13 @@ val debugApiBaseUrl: String = Properties()
     .getProperty("leaseting.api.baseUrl")
     ?: "http://10.0.2.2:8000/api/v1/"
 
+/** The release signing key, untracked. Without it a release build comes out unsigned. See docs/android-build.md. */
+val releaseKey: Properties? = rootProject.file("keystore.properties").takeIf { it.exists() }
+    ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+
+// Names the APK. The download button on docs.leaseting.com looks for this exact name.
+base.archivesName = "leaseting-parking-terminal"
+
 android {
     namespace = "com.leaseting.parkingterminal"
     compileSdk {
@@ -40,6 +47,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        releaseKey?.let { key ->
+            create("release") {
+                storeFile = rootProject.file(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = "parking-terminal"
+                // A PKCS12 keystore, which keytool makes, has one password for both.
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Cleartext is permitted for debug builds only, via
@@ -48,6 +67,7 @@ android {
         }
         release {
             buildConfigField("String", "API_BASE_URL", "\"https://api.leaseting.com/api/v1/\"")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -67,6 +87,10 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
 }
 
 dependencies {

@@ -212,7 +212,7 @@ class DefaultAuthRepositoryTest {
      * `name` is what a shared login carries, and it is what printed
      * "Parking Attendant" on real paper. `displayName` is the person, so it is
      * the one that gets stored and printed.
-     * See `docs/integrations/attendant-display-name.md`.
+     * See `docs/api-needs.md`.
      */
     @Test
     fun `stores the person's display name rather than the account name`() = runTest {

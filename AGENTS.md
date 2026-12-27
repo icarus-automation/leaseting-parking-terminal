@@ -40,17 +40,12 @@ This explains **what the application must do**.
 ## Backend Integration
 
 The terminal authenticates against `leaseting-api` with the dedicated
-`parking_attendant` organization role. How the role, the bearer-token sign-in
-and the on-device session work:
+`parking_attendant` organization role. Every route it calls, from sign-in to the
+end-of-shift cash declaration, and the shape each one is coded against:
 
-- `docs/integrations/leaseting-api-auth.md`
+- `docs/api-needs.md`
 
-The gate loop it drives once signed in — shifts, entries, fee pricing, paid
-exits, end-of-shift cash declaration, and the Phase 2B admin contract:
-
-- `docs/integrations/leaseting-api-parking.md`
-
-One rule from that document governs anything touching money:
+One rule governs anything touching money:
 
 **The terminal never computes a fee.** Rate plans, tiers, overnight windows,
 grace and rounding are staff settings that change in the web client at any

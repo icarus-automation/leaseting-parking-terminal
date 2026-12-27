@@ -25,7 +25,8 @@ Light theme only, no dynamic color. Every color literal lives in
 
 ## Running it
 
-Short H10S setup: [`docs/local-testing.md`](docs/local-testing.md).
+Short H10S setup: [`docs/local-testing.md`](docs/local-testing.md). To build the
+APK that guards download: [`docs/android-build.md`](docs/android-build.md).
 
 Release builds point at production. Debug builds default to
 `http://10.0.2.2:8000/api/v1/`, which is the emulator's route to the host
@@ -60,10 +61,7 @@ The terminal accepts one kind of account: an organization member whose role is
 `parking_attendant`. Any other account is rejected and its token revoked before
 anything is written to the device, so a staff or resident credential never lands
 on a handheld. Staff create and manage these logins in the web client under
-Settings > Parking Management > Parking attendants.
-
-Full flow, session storage, and session lifetime:
-[`docs/integrations/leaseting-api-auth.md`](docs/integrations/leaseting-api-auth.md).
+Settings > Users > Attendants.
 
 ## The gate loop
 
@@ -87,8 +85,7 @@ device; correcting a collected exit is an administrator's void.
 That makes the loop online-first. The offline queue in the PRD builds on top of
 it once the online path is proven, and it queues entries rather than fees.
 
-Endpoints, payloads and the fee formula:
-[`docs/integrations/leaseting-api-parking.md`](docs/integrations/leaseting-api-parking.md).
+Endpoints and payloads: [`docs/api-needs.md`](docs/api-needs.md).
 
 ## Documentation
 
@@ -96,8 +93,9 @@ Endpoints, payloads and the fee formula:
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Repository conventions and hard rules |
 | [`docs/PRD.md`](docs/PRD.md) | What the application must do |
-| [`docs/integrations/leaseting-api-auth.md`](docs/integrations/leaseting-api-auth.md) | Authentication against `leaseting-api` |
-| [`docs/integrations/leaseting-api-parking.md`](docs/integrations/leaseting-api-parking.md) | Shifts, entries, fees and paid exits |
+| [`docs/local-testing.md`](docs/local-testing.md) | Running a debug build on an H10S |
+| [`docs/android-build.md`](docs/android-build.md) | Building the APK and publishing it for download |
+| [`docs/api-needs.md`](docs/api-needs.md) | Every `leaseting-api` route the terminal calls |
 | [`docs/integrations/h10s-printer.md`](docs/integrations/h10s-printer.md) | Talking to the handheld's printer |
 
 `app/libs/printer.jar` is the vendor SDK and the binary source of truth for

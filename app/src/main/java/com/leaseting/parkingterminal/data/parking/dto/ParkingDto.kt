@@ -132,7 +132,7 @@ data class PassCardDto(
  * The two attendant fields are person names, and they are what an Attendant
  * line prints. They differ when one guard books a vehicle in and another
  * collects on the way out, which is what a shift change looks like on paper.
- * See `docs/integrations/attendant-display-name.md`.
+ * See `docs/api-needs.md`.
  */
 @Serializable
 data class ParkingSessionDto(

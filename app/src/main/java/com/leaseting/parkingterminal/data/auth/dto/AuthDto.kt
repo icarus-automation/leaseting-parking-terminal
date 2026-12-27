@@ -26,7 +26,7 @@ data class SignInResponse(
  *
  * [displayName] is the person, and it is what an Attendant line prints.
  * [name] is kept only as the fallback for a build of the API that predates
- * the field. See `docs/integrations/attendant-display-name.md`.
+ * the field. See `docs/api-needs.md`.
  */
 @Serializable
 data class CurrentUserResponse(

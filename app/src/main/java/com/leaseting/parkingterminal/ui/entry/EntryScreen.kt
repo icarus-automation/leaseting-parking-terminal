@@ -115,7 +115,7 @@ private fun EntryScreen(
     val plateFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val failureMessage = uiState.failure?.userMessage()
-    val screenSwap = motion.swap()
+    val screenMotion = motion
 
     LaunchedEffect(failureMessage) {
         if (failureMessage != null) {
@@ -148,7 +148,8 @@ private fun EntryScreen(
             // this screen, so it is the one place worth animating.
             AnimatedContent(
                 targetState = uiState.recorded,
-                transitionSpec = { screenSwap },
+                // Built when the screen changes, not on every keystroke.
+                transitionSpec = { screenMotion.swap() },
                 contentKey = { it != null },
                 label = "entry",
             ) { recorded ->
@@ -202,32 +203,12 @@ private fun EntryForm(
                     strokeWidth = 2.dp,
                 )
             } else {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.Small),
-                ) {
-                    uiState.vehicleTypes.forEach { type ->
-                        FilterChip(
-                            selected = uiState.selectedVehicleTypeId == type.id,
-                            onClick = { onVehicleTypeSelected(type.id) },
-                            label = {
-                                Text(
-                                    text = type.name,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            },
-                            enabled = !uiState.isSubmitting,
-                            shape = MaterialTheme.shapes.small,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor =
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor =
-                                    MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                            modifier = Modifier.height(Sizes.MinimumTouchTarget),
-                        )
-                    }
-                }
+                VehicleTypeChips(
+                    vehicleTypes = uiState.vehicleTypes,
+                    selectedVehicleTypeId = uiState.selectedVehicleTypeId,
+                    enabled = !uiState.isSubmitting,
+                    onVehicleTypeSelected = onVehicleTypeSelected,
+                )
             }
 
             CardDivider()
@@ -283,6 +264,42 @@ private fun EntryForm(
                 text = stringResource(R.string.entry_record_as_paid),
                 onClick = onRecordAsPaid,
                 enabled = uiState.canSubmit,
+            )
+        }
+    }
+}
+
+/** Given only what the chips draw, so typing a plate does not rebuild them. */
+@Composable
+private fun VehicleTypeChips(
+    vehicleTypes: List<VehicleType>,
+    selectedVehicleTypeId: String?,
+    enabled: Boolean,
+    onVehicleTypeSelected: (String) -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.Small),
+        verticalArrangement = Arrangement.spacedBy(Spacing.Small),
+    ) {
+        vehicleTypes.forEach { type ->
+            FilterChip(
+                selected = selectedVehicleTypeId == type.id,
+                onClick = { onVehicleTypeSelected(type.id) },
+                label = {
+                    Text(
+                        text = type.name,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                },
+                enabled = enabled,
+                shape = MaterialTheme.shapes.small,
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor =
+                        MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor =
+                        MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier.height(Sizes.MinimumTouchTarget),
             )
         }
     }
